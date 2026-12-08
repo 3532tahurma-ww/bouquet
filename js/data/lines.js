@@ -876,6 +876,19 @@ window.ASK_REPLY = {
   yesRe: /(evet|severim|seviyorum|tabi|tabii|hı ?hı|olur|çok|yalnızım|aynen|bayılırım)/,
   noRe: /(hayır|yok|sevmem|pek değil|değilim|yalnız değilim)/
 };
+// Karakterin takip edilmeyen bir sorusuna kısa evet / hayır cevabı (konu değiştirmeden)
+window.QA_ACK = {
+  yes: { romantik: ['Hihi 🥰 bildim zaten', 'Çok tatlısın 💕', 'Biliyordum 😊'], notr: ['Tamam.', 'Anladım.'], horny: ['Hmm 😏 güzel', 'Bunu duymak hoşuma gitti 😈', 'Biliyordum 🔥'] },
+  no: { romantik: ['Hıı 🥺 peki', 'Olsun 💕'], notr: ['Peki.', 'Hm.'], horny: ['Yazık 😏', 'Hmm… fikrini değiştiririm ben 😈'] },
+  any: { romantik: ['Anlattığın için teşekkürler 🥰', 'Hihi 😊 tam senden beklenir 💕', 'Ay çok tatlı 🥺'], notr: ['Anladım.', 'Hm, peki.'], horny: ['Hmm 😏 hoşuma gitti', 'Bunu aklımda tutacağım 😈', 'Devam et, dinliyorum 🔥'] }
+};
+
+// Tanınmayan bir soru: konu dışı yedek mesaj yerine soruya değinip geçiştirir
+window.Q_DODGE = {
+  romantik: ['Hmm 🤔 bunu hiç düşünmemiştim… sen ne dersin? 💕', 'Ay zor soru 🙈 önce sen söyle', 'Bilmem ki 😊 sence?'],
+  notr: ['Bilmem.', 'Hiç düşünmedim.', 'Sen ne düşünüyorsun?'],
+  horny: ['Soru sorma, gel 😈', 'Hmm 😏 cevabı yüz yüze veririm', 'Bilmem… ama sen sorunca aklıma başka şeyler geliyor 🔥']
+};
 
 // Soru grupları (kitaplar ve Tüm Cevaplar paneli bunlara göre gruplar)
 window.Q_CATS = {
@@ -883,6 +896,7 @@ window.Q_CATS = {
   romantik: ['💞', 'Romantik sözler', 'Seviyorum, özledim, seni düşünüyorum, buluşalım'],
   azgin: ['🔥', 'Azgın sözler', 'Çok azdım, seni istiyorum, ıslandın mı'],
   tanisma: ['👋', 'Tanışma', 'Selam, hal hatır, ad, yaş, şehir, meslek'],
+  kalip: ['💬', 'Kalıp ifadeler', 'İyiyim, günaydın, iyi geceler, teşekkürler, haha, özür'],
   vucut: ['👙', 'Vücut', 'Göğüs, kalça, boy ve beden'],
   kisilik: ['🎭', 'Kişilik', 'Karakteri ve hobileri'],
   kaba: ['💢', 'Kabalık', 'Hakaret: yakınlığı ve ruh halini düşürür']
@@ -895,6 +909,18 @@ window.QUESTIONS = [
     romantik: ['Bu çok kırıcıydı 😢💔', 'Bunu hak etmedim… 🥺'], notr: ['Kaba.', 'Gerek yoktu.'], horny: ['Bana öyle konuşamazsın 😒', 'Havam kaçtı.'] } },
 
   // --- Romantik sözler ---
+  { id: 'seviyor_mu', name: 'Beni seviyor musun', cat: 'romantik', ex: 'beni seviyor musun', re: /(beni seviyor mu|benden hoşlanıyor mu|bana aşık mı|beni sevdin mi)/, aff: 2, a: {
+    romantik: ['Sence? 🥺💕 her gün biraz daha', 'Seviyorum tabii ki 🥰 sorma öyle', 'Kalbim sana çarpıyor 💞'], notr: ['Hoşlanıyorum.', 'Galiba.', 'Bilmem… olabilir.'],
+    horny: ['Seviyorum… özellikle bedenini 😈', 'Bu gece göstereyim mi ne kadar sevdiğimi? 🔥'] } },
+  { id: 'sevgili_ol', name: 'Sevgilim olur musun', cat: 'romantik', ex: 'sevgilim olur musun', re: /(sevgilim olur mu|benimle çıkar mı|çıkalım mı|benim ol|sevgili olalım)/, aff: 3, a: {
+    romantik: ['Ayy 🥺 evet, evet, evet! 💕', 'Bunu bekliyordum 🥰 tabii ki'], notr: ['Olabilir.', 'Düşüneyim… tamam.'],
+    horny: ['Sevgilin olursam her gece benimsin ama 😈', 'Olurum… şartlarımı yatakta konuşuruz 🔥'] } },
+  { id: 'ozledin_mi', name: 'Beni özledin mi', cat: 'romantik', ex: 'beni özledin mi', re: /(beni özledin mi|özledin mi|özlüyor musun)/, aff: 2, a: {
+    romantik: ['Çok 🥺 nerelerdeydin?', 'Hem de nasıl 💕 bir daha bu kadar gitme'], notr: ['Biraz.', 'Özledim.'],
+    horny: ['Özlemek ne kelime… bedenim seni istedi 🥵', 'Çok… gel de göstereyim 😈'] } },
+  { id: 'ne_dusunuyorsun', name: 'Ne düşünüyorsun', cat: 'romantik', ex: 'ne düşünüyorsun', re: /(ne düşünüyorsun|aklında ne var|kafanda ne var|neyi düşünüyorsun)/, aff: 1, a: {
+    romantik: ['Seni 🥰', 'Seninle bir gün nasıl geçerdi diye hayal kuruyorum 💕'], notr: ['Hiçbir şey.', 'Günü düşünüyorum.'],
+    horny: ['Söylesem utanırsın 😏', 'Seni çıplak düşünüyordum 😈'] } },
   { id: 'ask', name: 'Seni seviyorum', cat: 'romantik', ex: 'seni seviyorum', re: /(seni seviyorum|aşığım|hoşlanıyorum|sana aşık)/, aff: 4, a: {
     romantik: ['Ben de seni çok seviyorum 🥰💕', 'Kalbim eridi 🥺💞', 'Bunu duymak çok güzel 😍'], notr: ['Ben de.', 'Güzel.'],
     horny: ['Ben de… hem de çok 😈', 'Göster o zaman 🔥'] } },
@@ -909,6 +935,22 @@ window.QUESTIONS = [
     horny: ['Gel, kapı açık 😈', 'Ne zaman? Şimdi mi? 🥵'] } },
 
   // --- Azgın sözler ---
+  // fav: {act} karakterin sevdiği olaylardan biri
+  { id: 'pozisyon', name: 'En sevdiği pozisyon', cat: 'azgin', fav: true, ex: 'en sevdiğin pozisyon ne', re: /(pozisyon|en çok neyi seversin|yatakta ne seversin|en sevdiğin şey ne)/, aff: 2, a: {
+    romantik: ['Hihi 🙈 {act}… ama seninle olunca hepsi güzel 💕', 'Utandım ama… {act} 🥰'], notr: ['{act}.', 'Bence {act}.'],
+    horny: ['{act} 😈 deneyelim mi?', 'Kesinlikle {act} 🥵 düşünmesi bile yetiyor', '{act}… şu an bile aklımda 🔥'] } },
+  { id: 'fantezi', name: 'Fantezisi', cat: 'azgin', ex: 'fantezin ne', re: /(fantezin|fantazin|hayalindeki seks|gizli arzun)/, aff: 2, a: {
+    romantik: ['Bir sahil kasabasında, sabaha kadar seninle 🥺💕', 'Mum ışığında, acele etmeden… 🕯️💞'], notr: ['Söylemem.', 'Var ama özel.'],
+    horny: ['Çok var 😈 hangisinden başlayayım?', 'Bağlanmak… gözlerim kapalı 🥵', 'Halka açık bir yerde, yakalanma riskiyle 🔥'] } },
+  { id: 'ne_giyiyor', name: 'Ne giyiyorsun', cat: 'azgin', ex: 'ne giyiyorsun', re: /(ne giyiyorsun|üstünde ne var|ne giydin|altında ne var|ne giymişsin)/, aff: 1, a: {
+    romantik: ['Pijamalarım 🙈 pembe olanlar 💕', 'Senin hırkanı giymiş gibi bir şey 🥰'], notr: ['Tişört ve şort.', 'Normal şeyler.'],
+    horny: ['Sadece iç çamaşırım 😈', 'Hiçbir şey 🥵 tahmin et neden', 'Dantelli bir şey… görmek ister misin? 😏'] } },
+  { id: 'islandin', name: 'Islandın mı', cat: 'azgin', ex: 'ıslandın mı', re: /(ıslandın mı|ıslak mısın|azdın mı|azgın mısın|tahrik oldun mu)/, aff: 2, a: {
+    romantik: ['Ay 🙈 bunu sorma… biraz', 'Utanıyorum ama… evet 💕'], notr: ['Biraz.', 'Belki.'],
+    horny: ['Sırılsıklam 🥵', 'Sorma… dayanamıyorum 😈', 'Gel de kendin kontrol et 🔥'] } },
+  { id: 'seks_sever', name: 'Seks sever misin', cat: 'azgin', ex: 'seks sever misin', re: /(seks|sex|sevişme|sevişmek|yatmak).*(sever|seviyor|hoşlan|ister|nasıl bul|düşkün)/, aff: 2, a: {
+    romantik: ['Ay 🙈 doğru kişiyle… evet, çok 💕', 'Hihi 🥰 sevgiyle olunca bayılırım'], notr: ['Severim.', 'Evet. Sen?'],
+    horny: ['Sever miyim? Bayılırım 😈', 'Hem de çok 🥵 her gün olsa yine az', 'Bunu sorman bile beni azdırdı 🔥'] } },
   { id: 'azgin', name: 'Azgın sözler', cat: 'azgin', ex: 'çok azdım', re: /(azdım|azgınım|azıyorum|tahrik|seni istiyorum|ıslandın mı|ıslak mısın|dayanamıyorum)/, aff: 2, a: {
     romantik: ['Ay 🙈 beni utandırıyorsun… ama hoşuma gidiyor 💕', 'Yavaş yavaş 🥰'], notr: ['Anladım.', 'Hm.'],
     horny: ['Ben de 🥵 hem de çok', 'O zaman gel 😈', 'Beni de azdırdın 🔥', 'Ahhh… şu an ben de ıslandım 🥵'] } },
@@ -993,7 +1035,10 @@ window.QUESTIONS = [
     horny: ['Genişletmeni bekliyorum 😈', 'Dar mı? Gel de genişlet aşkım 🥵', 'Senin için daracık bebeğim 😏', 'Seni sımsıkı saracağım… ahhh 🥵', 'Bekleme o zaman, aç beni 🔥'] } },
   { id: 'kalca', name: 'Kalça', cat: 'vucut', ex: 'kalçan nasıl', re: /(kalça|popo|basen|(^|\s)göt(ün|\s|\?|$))/, aff: 1, a: {
     romantik: ['{butt} sanırım 🙈', 'Aa… {butt} diyelim 😳'], notr: ['{butt}.', '{butt} diyebilirim.'], horny: ['{butt} 🍑 tutmak ister misin?', '{butt}… ve çok yumuşak 😈'] } },
-  { id: 'beden', name: 'Boy ve beden', cat: 'vucut', ex: 'boyun kaç', re: /(beden|vücud|fizi[kğ]|boyun kaç|kaç boy|ölçü)/, a: ['{height} cm boyum var; göğüs {boob}, kalça {butt}.'] },
+  { id: 'dovme', name: 'Dövme ve piercing', cat: 'vucut', ex: 'dövmen var mı', re: /(dövme|piercing|pirsing|hızma)/, a: {
+    romantik: ['Bileğimde minik bir kalp var 🥰 bulursan öpersin', 'Yok ama hep istemişimdir 💕'], notr: ['Bir tane var.', 'Yok.'],
+    horny: ['Var… ama görmek için soyman lazım 😈', 'Kalçamda 😏 merak ettin mi?'] } },
+  { id: 'beden', name: 'Boy ve beden', cat: 'vucut', ex: 'boyun kaç', re: /(beden|vücud|fizi[kğ]|boyun kaç|kaç boy|ölçü|kilon|kaç kilo)/, a: ['{height} cm boyum var; göğüs {boob}, kalça {butt}.'] },
   { id: 'karakter', name: 'Kişiliği', cat: 'kisilik', ex: 'kendini anlat', re: /(nasıl biri|karakter|kendini anlat|huyun|özellik)/, a: {
     romantik: ['Biraz {traits} biriyim 🥰', 'Arkadaşlarım {traits} der bana 💕'], notr: ['{traits}.', 'Normal biriyim. {traits}.'], horny: ['{traits}… ve doymak bilmem 😈'] } },
   { id: 'meslek', name: 'Mesleği', cat: 'tanisma', ex: 'ne iş yapıyorsun', re: /(ne iş|meslek|çalışıyor|ne okuyorsun|işin ne)/, a: {
@@ -1002,10 +1047,32 @@ window.QUESTIONS = [
     romantik: ['{hobbies} 💕', 'En çok: {hobbies} 🥰'], notr: ['{hobbies}.'], horny: ['{hobbies}… ve tabii seks 😈'] } },
   { id: 'ov_genel', name: 'Genel övgü', cat: 'ovgu', ex: 'bayıldım', re: /(bayıldım|harika|süper|çok iyi|muhteşem|efsane)/, aff: 2, a: {
     romantik: ['Ayy sevindim 🥰', 'Sen harikasın 💕'], notr: ['Güzel.', 'İyi.'], horny: ['Daha neler var 😈', 'Bekle sen 😏'] } },
-  { id: 'hal', name: 'Hal hatır', cat: 'tanisma', ex: 'nasılsın', re: /(nasılsın|naber|nbr|napıyorsun|ne yapıyorsun|ne yapıyon)/, aff: 1, a: {
+  // Kalıp ifadeler (kalip: true): bekleyen sorusu olsa bile önce bunlara cevap verir, sorusu bekler
+  { id: 'iyiyim', name: 'İyiyim', cat: 'kalip', kalip: true, ex: 'iyiyim sen', re: /^(iyiyim|iyi(yim)? sen|ben de iyiyim|idare eder|fena değil|çok şükür|şükür)/, aff: 1, a: {
+    romantik: ['Sevindim 🥰', 'Hep iyi ol 💕', 'Ben de iyiyim, sen yazınca daha da iyi 😊'], notr: ['İyi.', 'Güzel.'],
+    horny: ['İyi… daha da iyi edebilirim 😏', 'Güzel 😈 enerjin yerinde yani'] } },
+  { id: 'gunaydin', name: 'Günaydın', cat: 'kalip', kalip: true, ex: 'günaydın', re: /(günaydın|gunaydin|hayırlı sabahlar)/, aff: 1, a: {
+    romantik: ['Günaydın 🌞💕', 'Günaydın canım 🥰 iyi uyudun mu?'], notr: ['Günaydın.', 'Günaydın, yeni kalktım.'],
+    horny: ['Günaydın 😏 yataktan çıkmadım daha', 'Günaydın… sabah sabah aklıma geldin 😈'] } },
+  { id: 'iyigeceler', name: 'İyi geceler', cat: 'kalip', kalip: true, ex: 'iyi geceler', re: /(iyi geceler|iyi uykular|tatlı rüyalar|uyuyorum ben|yatıyorum ben)/, aff: 1, a: {
+    romantik: ['İyi geceler 🌙💕 rüyamda görüşürüz', 'Tatlı rüyalar canım 🥺✨'], notr: ['İyi geceler.', 'Sana da.'],
+    horny: ['Bu kadar erken mi? 😏', 'İyi geceler… rüyanda beni gör 😈'] } },
+  { id: 'gorusuruz', name: 'Görüşürüz', cat: 'kalip', kalip: true, ex: 'görüşürüz', re: /(görüşürüz|gorusuruz|bay bay|bye|hoşça kal|kaçtım ben|sonra yazarım)/, aff: 0, a: {
+    romantik: ['Görüşürüz 🥺 çabuk gel 💕', 'Hoşça kal canım 😊'], notr: ['Görüşürüz.', 'Tamam, bay.'],
+    horny: ['Gitme ya 😒', 'Görüşürüz… dönünce bana borçlusun 😈'] } },
+  { id: 'tesekkur', name: 'Teşekkür', cat: 'kalip', kalip: true, ex: 'teşekkürler', re: /(teşekkür|tesekkur|sağ ?ol|eyvallah|eyv\b|tşk|tsk\b)/, aff: 1, a: {
+    romantik: ['Ne demek 🥰', 'Rica ederim canım 💕'], notr: ['Rica ederim.', 'Önemli değil.'],
+    horny: ['Teşekkürü başka türlü edersin 😏', 'Rica ederim… ödeşiriz 😈'] } },
+  { id: 'gulme', name: 'Gülme', cat: 'kalip', kalip: true, ex: 'hahaha', re: /^(ha(ha)+|he(he)+|hı(hı)+|sj(sj)+|ksk|asd|lol|xd|😂|🤣)/, aff: 1, a: {
+    romantik: ['Hihi 😄 gülüşüne bayılıyorum', 'Seni güldürmek güzel 🥰'], notr: ['😄', 'Komik mi?'],
+    horny: ['Gül bakalım 😏 sonra başka sesler çıkaracaksın', 'Hihi 😈'] } },
+  { id: 'ozur', name: 'Özür', cat: 'kalip', kalip: true, ex: 'özür dilerim', re: /(özür dilerim|kusura bakma|pardon|affedersin|sorry)/, aff: 2, a: {
+    romantik: ['Sorun değil 🥺💕', 'Kızmadım ki 🥰'], notr: ['Tamam.', 'Sorun yok.'],
+    horny: ['Affettim… ama bir şartla 😏', 'Telafi edersin 😈'] } },
+  { id: 'hal', name: 'Hal hatır', cat: 'tanisma', kalip: true, ex: 'nasılsın', re: /(nasılsın|naber|nbr|napıyorsun|ne yapıyorsun|ne yapıyon)/, aff: 1, a: {
     romantik: ['İyiyim, sen? 😊', 'Seni düşünüyordum 🥰', 'Sen yazınca daha iyi oldum 💕'], notr: ['İyi. Sen?', 'Evdeyim.', 'İyiyim.'],
     horny: ['Azgınım 😈 sen?', 'Yataktayım… yalnız 😏', 'Seni bekliyordum 🥵'] } },
-  { id: 'selam', name: 'Selamlaşma', cat: 'tanisma', ex: 'selam', re: /^(selam|merhaba|mrb|slm|hey|sa$|sa |hi$|hello)/, aff: 1, a: {
+  { id: 'selam', name: 'Selamlaşma', cat: 'tanisma', kalip: true, ex: 'selam', re: /^(selam|merhaba|mrb|slm|hey|sa$|sa |hi$|hello)/, aff: 1, a: {
     romantik: ['Merhaba 🥰', 'Selam {user} 💕', 'Heyy 😊🌸'], notr: ['Selam.', 'Merhaba.'], horny: ['Selam yakışıklı 😏', 'Hey… bekliyordum 😈'] } }
 ];
 
@@ -1044,16 +1111,57 @@ window.RECALL_EMPTY = ['Henüz kendinden pek bahsetmedin ki 🙈', 'Seni daha ta
 window.MINOR = 'Bu uygulama sadece 18 yaş ve üzeri içindir. Üzgünüm, seninle konuşamam.';
 
 // Hediyeler (cost: coin, aff: yakınlık)
+// En ucuz hediye bile mesajdan (40) pahalı; fiyat arttıkça yakınlık getirisi coin başına azalır
 window.GIFTS = [
-  { id: 'gul', name: 'Gül', emoji: '🌹', cost: 10, aff: 2 },
-  { id: 'cikolata', name: 'Çikolata', emoji: '🍫', cost: 30, aff: 4 },
-  { id: 'kahve', name: 'Kahve', emoji: '☕', cost: 20, aff: 3 },
-  { id: 'ayicik', name: 'Ayıcık', emoji: '🧸', cost: 80, aff: 7 },
-  { id: 'buket', name: 'Buket', emoji: '💐', cost: 150, aff: 12 },
-  { id: 'parfum', name: 'Parfüm', emoji: '🧴', cost: 250, aff: 16 },
-  { id: 'ic', name: 'İç çamaşırı', emoji: '👙', cost: 200, aff: 15 },
-  { id: 'yuzuk', name: 'Yüzük', emoji: '💍', cost: 500, aff: 25 }
+  { id: 'gul', name: 'Gül', emoji: '🌹', cost: 60, aff: 2 },
+  { id: 'kahve', name: 'Kahve', emoji: '☕', cost: 80, aff: 3 },
+  { id: 'dondurma', name: 'Dondurma', emoji: '🍦', cost: 100, aff: 3 },
+  { id: 'cikolata', name: 'Çikolata', emoji: '🍫', cost: 120, aff: 4 },
+  { id: 'kupkek', name: 'Kalpli kupkek', emoji: '🧁', cost: 150, aff: 5 },
+  { id: 'papatya', name: 'Papatya', emoji: '🌼', cost: 200, aff: 6 },
+  { id: 'ayicik', name: 'Ayıcık', emoji: '🧸', cost: 300, aff: 8 },
+  { id: 'kokteyl', name: 'Kokteyl', emoji: '🍹', cost: 350, aff: 9 },
+  { id: 'buket', name: 'Buket', emoji: '💐', cost: 500, aff: 12 },
+  { id: 'mektup', name: 'Aşk mektubu', emoji: '💌', cost: 600, aff: 14 },
+  { id: 'ic', name: 'İç çamaşırı', emoji: '👙', cost: 700, aff: 15 },
+  { id: 'parfum', name: 'Parfüm', emoji: '🧴', cost: 900, aff: 18 },
+  { id: 'sampanya', name: 'Şampanya', emoji: '🍾', cost: 1100, aff: 20 },
+  { id: 'topuklu', name: 'Kırmızı topuklu', emoji: '👠', cost: 1400, aff: 23 },
+  { id: 'canta', name: 'Lüks çanta', emoji: '👜', cost: 1800, aff: 26 },
+  { id: 'yuzuk', name: 'Yüzük', emoji: '💍', cost: 2500, aff: 32 },
+  { id: 'kolye', name: 'Elmas kolye', emoji: '📿', cost: 3500, aff: 38 },
+  { id: 'tatil', name: 'Hafta sonu tatili', emoji: '🏝️', cost: 6000, aff: 50 }
 ];
+// Yakınlık hediyeleri: gönderilince karakterle bir bağ kurulur (profilde rozet). Karakter başına tek bağ, yenisi eskisinin yerine geçer.
+// Bağ, uzun süre yazmayınca yakınlığın erimesini yavaşlatır (app.js: DECAY)
+window.RELATIONS = {
+  kanka: { tag: 'Kanka', title: 'Kanka', color: '#8b5cf6', gift: { name: 'Sihirli taç', emoji: '👑', cost: 3000, aff: 20 } },
+  eslik: { tag: 'Eşlik', title: 'Yol arkadaşı', color: '#f97316', gift: { name: 'Sabah yıldızı', emoji: '🌅', cost: 3000, aff: 20 } },
+  koruyucu: { tag: 'Koruyucu', title: 'Koruyucu', color: '#0ea5e9', gift: { name: 'Koruyucu asa', emoji: '🔱', cost: 3000, aff: 20 } },
+  cp: { tag: 'CP', title: 'Sevgili', color: '#ff3d8b', gift: { name: 'Aşk yüzüğü', emoji: '💎', cost: 5000, aff: 30 } }
+};
+window.REL_REACT = {
+  kanka: {
+    romantik: ['Kankam benim 👑 seni çok seviyorum, biliyorsun değil mi?', 'Taç mı? Artık resmen kankayız 🥹👑'],
+    notr: ['Kanka. Tamam, kabul 👑', 'Bu taçla artık kankamsın.'],
+    horny: ['Kankam oldun 👑 ama kanka dediğin bazı sınırları aşar 😏', 'Taç güzelmiş 😈 kankalar her şeyi paylaşır, değil mi?']
+  },
+  eslik: {
+    romantik: ['Yol arkadaşım oldun 🌅 nereye gidersek beraber', 'Sabah yıldızı… her sabah aklımda olacaksın 🥺'],
+    notr: ['Yol arkadaşı. Olur 🌅', 'Sabah yıldızı, güzel. Beraber yürürüz.'],
+    horny: ['Yol arkadaşım 🌅 gecelerim de senin o zaman 😏', 'Her yolda yanımdasın artık 😈']
+  },
+  koruyucu: {
+    romantik: ['Koruyucum sensin artık 🔱 kendimi çok güvende hissediyorum', 'Asa mı? Benim kahramanım 🥰🔱'],
+    notr: ['Koruyucu. Peki, güveniyorum 🔱', 'Asa sende kalsın, ben sende.'],
+    horny: ['Koruyucum 🔱 beni her şeyden koru… senden hariç 😏', 'Güçlü erkekleri severim 😈🔱']
+  },
+  cp: {
+    romantik: ['Artık sevgiliyiz yani 🙈💕', 'Aşk yüzüğü… evet, evet, bin kere evet 💎🥹'],
+    notr: ['Sevgili. Tamam… sanırım ben de istiyordum 💎', 'Yüzük güzel. Olur, sevgiliyiz.'],
+    horny: ['Sevgilin oldum 💎 şimdi bunu nasıl kutlasak 😈', 'Artık sadece senin 😏💕']
+  }
+};
 window.GIFT_REACT = {
   romantik: ['{gift} mı? Çok naziksin 🥺💕', 'Ay buna gerek yoktu… ama çok sevindim 🥰', 'Kalbim 💞 teşekkür ederim'],
   notr: ['{gift}. Teşekkürler.', 'Sağ ol.'],
@@ -1068,9 +1176,12 @@ window.WANT = {
   istekli: { label: 'İstekli', icon: '🎁', sub: 'Arada ister: çoğunlukla orta, bazen yüksek hediye; açık fotoğraflar için hediye şart', ask: .3, high: .25, turns: 4, mult: 1, photoLv: 2 },
   cok: { label: 'Çok istekli', icon: '💎', sub: 'Yüksek hediye ister, vermezsen küser; her fotoğraf için hediye şart', ask: .55, high: 1, turns: 3, mult: 1.3, photoLv: 1 }
 };
-// photoLv: bu seviye (🔥) ve üstündeki fotoğraflar hediye şartına bağlı. Şartı karşılayan hediye (istekli 30+, çok istekli GIFT_BIG+ coin)
+// photoLv: bu seviye (🔥) ve üstündeki fotoğraflar hediye şartına bağlı. Şartı karşılayan hediye (istekli GIFT_MID+, çok istekli GIFT_BIG+ coin)
 // 1 fotoğraf hakkı verir; hak yoksa fotoğraf yerine hediye ister, hediye gelince istediğin fotoğrafı atar.
-window.GIFT_BIG = 150;
+// GIFT_WISH_MAX: istekte bulunduğu en pahalı hediye
+window.GIFT_MID = 120;
+window.GIFT_BIG = 500;
+window.GIFT_WISH_MAX = 2500;
 window.GIFT_REACT_WANT = {
   yok: {
     romantik: ['Ne gerek vardı? 🙈 ama çok tatlısın 💕', 'Ay buna hiç gerek yoktu… 🥺', 'Benim için zahmete girme, sen yeterlisin 🥰'],

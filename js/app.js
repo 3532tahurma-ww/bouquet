@@ -27,7 +27,7 @@
   // ---------- Durum ----------
   // Ücretler: mesaj tanesi, sesli / görüntülü arama dakikası. Yeni hesap COIN_START ile başlar.
   const COST = { msg: 40, voice: 800, video: 1000 };
-  const COIN_START = 5000;
+  const COIN_START = 1000;
   // Yükleme paketleri (simülasyon): ₺ fiyat sadece görünüm, cüzdandan ödenir; gerçek ödeme yok
   const RECHARGE_PACKS = [
     { coins: 300, price: 14.65 }, { coins: 1000, price: 48.82 }, { coins: 3000, price: 146.46 },
@@ -40,10 +40,10 @@
     chats: {}, aff: {}, stats: {}, unread: {}, mood: {}, mem: {}, asked: {}, pending: {}, offer: {},
     tempo: {}, day: {}, quiet: {}, wish: {}, sulk: {}, phSeen: {}, phCredit: {}, pingN: 0,
     ikna: {}, cheats: {}, preg: {}, devirg: {}, invite: {}, lastTp: {}, talk: {},
-    pinned: [], likes: {}, gifts: {}, nextPing: 0, ageOk: false
+    pinned: [], likes: {}, gifts: {}, rel: {}, decay: {}, nextPing: 0, ageOk: false
   });
   // Karakterlere bağlı veriler (karakterler yeniden üretilince silinir)
-  const PER_CHAR = ['chats', 'aff', 'stats', 'unread', 'mood', 'mem', 'asked', 'pending', 'offer', 'tempo', 'day', 'quiet', 'wish', 'sulk', 'phSeen', 'phCredit', 'likes', 'gifts', 'spentBy',
+  const PER_CHAR = ['chats', 'aff', 'stats', 'unread', 'mood', 'mem', 'asked', 'pending', 'offer', 'tempo', 'day', 'quiet', 'wish', 'sulk', 'phSeen', 'phCredit', 'likes', 'gifts', 'spentBy', 'rel', 'decay',
     'ikna', 'cheats', 'preg', 'devirg', 'invite', 'lastTp', 'talk'];
   let state;
   try { state = Object.assign(defaults(), (KEY && JSON.parse(localStorage.getItem(KEY))) || {}); }
@@ -60,20 +60,28 @@
   const W = () => state.wallet;
   const fmt = n => Number(n).toLocaleString('tr-TR');
   const tl = kurus => `${(kurus / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
-  const showCoins = () => document.querySelectorAll('#coinNum, .coin-num').forEach(el => { el.textContent = fmt(state.coins); });
-  // Coin geçmişi: + yükleme, − harcama (son 200)
-  function coinLog(amount, reason) {
-    W().history.unshift({ t: Date.now(), amount, reason });
+  // Fırsat maliyeti: coin miktarı kaç mesaj eder
+  const asMsgs = n => Math.floor(n / COST.msg);
+  const msgWord = n => `${fmt(asMsgs(n))} mesaj`;
+  const showCoins = () => {
+    document.querySelectorAll('#coinNum, .coin-num').forEach(el => { el.textContent = fmt(state.coins); });
+    const inp = document.getElementById('msgInput');
+    if (inp) inp.placeholder = `Mesaj yaz… (${COST.msg} coin · ${msgWord(state.coins)}lık bakiye)`;
+  };
+  // Coin geçmişi: + yükleme, − harcama (son 200). kind/id: harcama türü ve karakter (özet için)
+  function coinLog(amount, reason, kind, id) {
+    W().history.unshift({ t: Date.now(), amount, reason, ...(kind ? { kind } : {}), ...(id ? { id } : {}) });
     W().history.length = Math.min(W().history.length, 200);
   }
-  const SPEND_LABEL = { msg: 'Mesaj', gift: 'Hediye', voice: 'Sesli arama', video: 'Görüntülü arama' };
+  const SPEND_LABEL = { msg: 'Mesaj', gift: 'Hediye', rel: 'Yakınlık', voice: 'Sesli arama', video: 'Görüntülü arama' };
   function spend(c, n, kind, item) {
     if (state.coins < n) return false;
     state.coins -= n;
     state.spentBy[c.id] = (state.spentBy[c.id] || 0) + n;
     state.lab.log.push({ t: Date.now(), id: c.id, n, kind, item });
     if (state.lab.log.length > 5000) state.lab.log.splice(0, state.lab.log.length - 5000);
-    coinLog(-n, `${c.name} · ${SPEND_LABEL[kind] || kind}`);
+    const g = kind === 'gift' ? giftOf(item) : kind === 'rel' && RELATIONS[item] ? { ...RELATIONS[item].gift, name: RELATIONS[item].tag } : null;
+    coinLog(-n, `${c.name} · ${SPEND_LABEL[kind] || kind}${g ? ` ${g.emoji} ${g.name}` : ''}`, kind, c.id);
     showCoins();
     return true;
   }
@@ -174,6 +182,29 @@
   const addAff = (c, n) => { state.aff[c.id] = clamp(aff(c) + n, 0, 100); };
   const chat = c => (state.chats[c.id] = state.chats[c.id] || []);
   const mem = c => (state.mem[c.id] = state.mem[c.id] || {});
+
+  /* ---------- Bakım: yazmayınca yakınlık erir ----------
+   * Son mesajından / hediyenden DECAY.grace gün sonra her gün perDay kadar düşer, ama erimenin başladığı
+   * değerin keep oranının altına inmez. Yakınlık bağı (RELATIONS) erimeyi yavaşlatır: relPerDay, relKeep.
+   * state.decay[id] = { from: son temas, base: başlangıç yakınlığı, n: düşülen, seen: sohbette gösterilen } */
+  const DECAY = { grace: 2, perDay: 2, keep: .5, relPerDay: 1, relKeep: .75 };
+  const DAY = 864e5;
+  const lastTouch = c => { const m = (state.chats[c.id] || []).findLast(x => x.from === 'me' && x.t); return m ? m.t : 0; };
+  function decayAff(c) {
+    const last = lastTouch(c);
+    if (!last) return false;
+    let d = state.decay[c.id];
+    if (!d || d.from !== last) d = state.decay[c.id] = { from: last, base: aff(c), n: 0, seen: 0 };
+    const bond = !!state.rel[c.id], days = (Date.now() - last) / DAY - DECAY.grace;
+    if (days <= 0) return false;
+    const max = d.base - Math.ceil(d.base * (bond ? DECAY.relKeep : DECAY.keep));
+    const due = Math.min(max, Math.floor(days * (bond ? DECAY.relPerDay : DECAY.perDay)));
+    if (due <= d.n) return false;
+    addAff(c, -(due - d.n));
+    d.n = due;
+    return true;
+  }
+  const idleDays = c => Math.floor((Date.now() - lastTouch(c)) / DAY);
 
   // ---------- Fotoğraflar (js/data/photos.js) ----------
   // characters/ içindeki her resim bir profil fotoğrafı: adı karakter id'si olan (elif.jpg) ona,
@@ -311,6 +342,7 @@
     return her(c, src, { act: ev.label });
   }
   const withOffer = (c, out, src, chance) => {
+    if (out.some(x => x.text && x.text.includes('?'))) return out;
     if (Math.random() < chance) { const o = makeOffer(c, src); if (o) { out.push(o); lastSrc += ' · teklif: ' + state.offer[c.id]; } }
     return out;
   };
@@ -318,18 +350,18 @@
   // ---------- Hediye isteği ve küsme (WANT, GIFT_WISH: js/data/lines.js) ----------
   const want = c => WANT[c.want] ? c.want : 'istekli';
   const giftOf = id => GIFTS.find(g => g.id === id);
-  // İstekli: çoğunlukla orta (30–149 coin), bazen yüksek; Çok istekli: yüksek (GIFT_BIG+).
+  // İstekli: çoğunlukla orta (GIFT_MID – GIFT_BIG), bazen yüksek; Çok istekli: yüksek (GIFT_BIG – GIFT_WISH_MAX).
   // photo: fotoğraf isteğinin metni (hediye gelince o fotoğrafı atar)
   function makeWish(c, photo) {
     const W = WANT[want(c)];
     const high = want(c) === 'cok' || (!photo && Math.random() < (W.high || 0));
-    const list = GIFTS.filter(g => (high ? g.cost >= GIFT_BIG : g.cost >= 30 && g.cost < GIFT_BIG));
+    const list = GIFTS.filter(g => (high ? g.cost >= GIFT_BIG && g.cost <= GIFT_WISH_MAX : g.cost >= GIFT_MID && g.cost < GIFT_BIG));
     const g = pick(list.length ? list : GIFTS);
     state.wish[c.id] = { g: g.id, n: W.turns || 3, fresh: true, ...(photo ? { photo } : {}) };
     return her(c, photo ? GIFT_WISH.photoAsk : want(c) === 'cok' ? GIFT_WISH.askBig : GIFT_WISH.ask, { gift: `${g.emoji} ${g.name}` });
   }
   // Fotoğraf hakkı veren en düşük hediye (İstekli orta, Çok istekli yüksek)
-  const photoMin = c => (want(c) === 'cok' ? GIFT_BIG : 30);
+  const photoMin = c => (want(c) === 'cok' ? GIFT_BIG : GIFT_MID);
   function startSulk(c, g) {
     delete state.wish[c.id];
     state.sulk[c.id] = g;
@@ -479,9 +511,11 @@
     return yes && key !== 'kahve' ? withOffer(c, out, OFFER.ask, c.style === 'horny' ? .8 : .4) : out;
   }
 
+  const isQ = s => /\?[^\s?]*\s*[^\s?]*$/u.test(s);
   function respond(c, text) {
     const t = lower(text), m = mem(c);
     const askedKey = state.asked[c.id], offerId = state.offer[c.id], tp = state.tempo[c.id];
+    const lastHer = chat(c).filter(x => x.from === 'her').pop();
     const learned = learn(c, t);
     state.asked[c.id] = null;
     state.offer[c.id] = null;
@@ -511,7 +545,7 @@
     const news = tp ? null : (lastSrc = '', natureNews(c, gap));
     if (news) newsSrc = (lastSrc || 'hamile kaldı haberi') + ' · ';
 
-    let out = null, fallback = false, tk;
+    let out = null, fallback = false, tk, kq;
     const ev = EVENTS.find(e => e.re.test(t));
     const offered = offerId && EVENTS.find(e => e.id === offerId);
     const phReq = (PH_WORD.test(t) || (PH_ASK.test(t) && phKinds(t).length > 0)) && !QUESTIONS.find(q => q.id === 'ov_foto').re.test(t);
@@ -525,6 +559,15 @@
     else if ((out = narrTurn(c, t, tp, inv))) tk = true;
     else if (offered && OFFER.yesRe.test(t)) { out = invite(c, offered, true); lastSrc = 'teklif: evet → ' + lastSrc; }
     else if (offered && OFFER.noRe.test(t)) { out = [her(c, OFFER.no)]; lastSrc = 'teklif: hayır'; }
+    else if (!ev && (kq = QUESTIONS.find(q => q.kalip && q.re.test(t)))) {
+      if (kq.aff) { addAff(c, kq.aff); moodShift(c, kq.aff / 25); }
+      out = [her(c, kq.a)];
+      lastSrc = 'kalıp: ' + kq.name;
+      // Bekleyen sorusu cevaplanmadı: sonraki mesaj hâlâ ona cevap sayılır
+      if (askedKey) { state.asked[c.id] = askedKey; lastSrc += ' · soru bekliyor: ' + askedKey; }
+    }
+    else if (askedKey === 'gor' && OFFER.yesRe.test(t)) { out = photoRequest(c, lower(lastHer ? lastHer.text : '')); lastSrc = 'göstereyim mi: evet · ' + lastSrc; }
+    else if (askedKey === 'gor' && OFFER.noRe.test(t)) { out = [her(c, OFFER.no)]; lastSrc = 'göstereyim mi: hayır'; }
     else if ((out = natureTurn(c, t))) { /* lastSrc natureTurn içinde */ }
     else if (phReq) out = photoRequest(c, t);
     else if (askedKey === 'foto' && !ev && !learned && (out = photoFeedback(c, t))) { /* lastSrc photoFeedback içinde */ }
@@ -541,8 +584,10 @@
       const q = QUESTIONS.find(q => q.re.test(t));
       if (q) {
         if (q.aff) { addAff(c, q.aff); moodShift(c, q.aff / 25); }
-        out = [her(c, q.a)];
-        lastSrc = 'soru: ' + (q.name || q.re.source.slice(0, 40));
+        const favs = q.fav && EVENTS.filter(e => c.likes.includes(e.id));
+        const fv = q.fav && pick(favs.length ? favs : EVENTS.filter(e => !e.soft && !c.dislikes.includes(e.id)));
+        out = [her(c, q.a, fv ? { act: fv.label } : undefined)];
+        lastSrc = 'soru: ' + (q.name || q.re.source.slice(0, 40)) + (fv ? ' · ' + fv.id : '');
         // Horny her fırsatta ister; romantik sevgi sözlerinden sonra bazen
         const qe = q.offerEv && (q.offerEv.find(([re]) => re.test(t)) || [])[1];
         if (qe && !c.dislikes.includes(qe) && Math.random() < (q.offerChance[c.style] || 0)) {
@@ -566,10 +611,22 @@
         lastSrc = ms === 'neg' ? 'ruh hali: gergin' : 'ruh hali: yorgun';
         if (ms === 'low' && c.style === 'horny' && !learned) fallbackOffer(c, out);
       } else if (learned) out = [];
+      // Zincirdeki soruya cevap: zincir kaldığı yerden sürer
+      else if (askedKey === 'talk') out = smallTalk(c).out;
+      // Başka bir sorusuna cevap: konu değiştirmeden karşılık verir
+      else if (lastHer && isQ(lastHer.text)) {
+        const k = OFFER.yesRe.test(t) ? 'yes' : OFFER.noRe.test(t) ? 'no' : 'any';
+        out = [her(c, QA_ACK[k])];
+        lastSrc = 'sorusuna cevap: ' + k;
+      }
+      // Tanınmayan soru: konu dışı zincir adımı yerine geçiştirir
+      else if (isQ(t) || /(^|\s)m[ıiuü]\S*$/.test(t)) { out = [her(c, Q_DODGE)]; lastSrc = 'tanınmayan soru'; }
       else {
-        const st = smallTalk(c);
-        out = st.out;
-        if (!st.ev && !learned) fallbackOffer(c, out, true);
+        // Hediye isteği zincir adımının yerine geçer; ikisi birden gelmez
+        const w = [];
+        lastSrc = 'yedek';
+        fallbackOffer(c, w, true);
+        out = w.length ? w : smallTalk(c).out;
       }
     }
     if (learned && fallback) { out = [her(c, ACK[learned[0]], { x: learned[1] })]; lastSrc = 'hafıza: öğrendi ' + learned[0]; }
@@ -577,13 +634,24 @@
     moodShift(c, 0, -1);
 
     // Ara sıra karakter de soru sorar (bekleyen teklif / hediye isteği yoksa)
-    if (!ev && !tk && !live && !phReq && !state.asked[c.id] && !state.offer[c.id] && !(state.wish[c.id] || {}).fresh && Math.random() < .35) {
+    // Ara soru yeni konu açar: cevap zaten bir yedek/konu ya da soru içeriyorsa eklenmez
+    if (!fallback && !out.some(x => x.text && x.text.includes('?')) &&
+      !ev && !tk && !live && !phReq && !state.asked[c.id] && !state.offer[c.id] && !(state.wish[c.id] || {}).fresh && Math.random() < .35) {
       const missing = ['name', 'city', 'age', 'job'].filter(k => !m[k]);
       if (missing.length) {
         const k = pick(missing);
         state.asked[c.id] = k;
         out.push({ from: 'her', text: pick(ASK[k]) });
       }
+    }
+    // Cevap takip edilmeyen bir soruyla bittiyse sonraki mesaj ona cevap sayılır:
+    // gösterme → 'gor' (evet: fotoğraf), olay adı → teklif (evet: olay), sohbet zinciri → 'talk' (zincir sürer)
+    const endQ = out.length && out[out.length - 1].text;
+    if (endQ && isQ(endQ) && !state.asked[c.id] && !state.offer[c.id] && !state.tempo[c.id] && !(state.wish[c.id] || {}).fresh) {
+      const q = lower(endQ), qe = EVENTS.find(e => e.re.test(q) && !c.dislikes.includes(e.id));
+      if (/(görmek ister misin|göstereyim mi|göstermemi ister misin|foto(ğraf)? atayım mı)/.test(q)) state.asked[c.id] = 'gor';
+      else if (qe) { state.offer[c.id] = qe.id; lastSrc += ' · sorusu teklif: ' + qe.id; }
+      else if (/^sohbet zinciri/.test(lastSrc)) state.asked[c.id] = 'talk';
     }
     if (wishR) lastSrc = 'hediye unutuldu · ' + lastSrc;
     if (back.length > (wishR ? wishR.out.length : 0)) lastSrc = 'cevapsızdan dönüş · ' + lastSrc;
@@ -1113,7 +1181,8 @@
     return `<div class="ava" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px;background:linear-gradient(135deg,${c.color[0]},${c.color[1]})">${inner}${dot}${un}</div>`;
   }
   const chips = c => { const f = fameOf(c); return `<span class="chip sex">♀ ${c.age}</span><span class="chip loc">📍 ${esc(c.city)}</span>` +
-    (f[0] ? `<span class="chip fame">${f[2]} ${f[1]}</span>` : '') + `<span class="chip">👥 ${kNum(followers(c))}</span>`; };
+    (f[0] ? `<span class="chip fame">${f[2]} ${f[1]}</span>` : '') + `<span class="chip">👥 ${kNum(followers(c))}</span>` + relChip(c); };
+  const relChip = c => { const r = RELATIONS[state.rel[c.id]]; return r ? `<span class="chip" style="background:${r.color};color:#fff">💞 ${r.tag}</span>` : ''; };
   const coinPill = () => `<a class="coin-pill" href="#/recharge">🪙 <b class="coin-num">${fmt(state.coins)}</b></a>`;
   const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
   const ICON_MORE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>';
@@ -1226,10 +1295,22 @@
       <div class="list">${ids.map(id => {
         const c = byId(id), last = state.chats[id].at(-1) || {};
         const time = last.t ? new Date(last.t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' }) : '';
-        return `<a class="msg-row" href="#/c/${id}">${ava(c, 56)}<div class="info">
+        return `<a class="msg-row" href="#/c/${id}" data-id="${id}">${ava(c, 56)}<div class="info">
           <div class="top"><span class="name">${state.pinned.includes(id) ? '📌 ' : ''}${esc(c.name)}</span><span class="time">${time}</span></div>
           <div class="last${state.pending[id] ? ' wait' : ''}">${state.pending[id] ? '😴 Uyuyor, uyanınca cevap verecek' : esc(lastText(last))}</div></div></a>`;
       }).join('')}</div>`;
+    view.querySelectorAll('.msg-row').forEach(row => {
+      let timer, fired = false, x0, y0;
+      const cancel = () => clearTimeout(timer);
+      row.addEventListener('pointerdown', e => {
+        fired = false; x0 = e.clientX; y0 = e.clientY;
+        timer = setTimeout(() => { fired = true; navigator.vibrate?.(30); rowMenu(byId(row.dataset.id)); }, 500);
+      });
+      row.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => row.addEventListener(ev, cancel));
+      row.addEventListener('click', e => { if (fired) { e.preventDefault(); fired = false; } });
+      row.addEventListener('contextmenu', e => e.preventDefault());
+    });
   }
 
   // ---------- Profil ----------
@@ -1276,26 +1357,47 @@
         <div class="chips">${c.traits.map(t => `<span class="chip arch">${esc(t)}</span>`).join('')}</div>
         <div class="sec-title">Yakınlık <small class="muted">${aff(c)} / 100</small></div>
         <div class="bar light"><i style="width:${aff(c)}%"></i></div>
+        ${decayNote(c)}
+        <div class="sec-title">Yakınlık bağı</div>
+        <div class="rel-grid">${Object.entries(RELATIONS).map(([k, r]) => `
+          <div class="rel-card${state.rel[c.id] === k ? ' on' : ''}" style="--rc:${r.color}"><em>${r.gift.emoji}</em><b>${r.tag}</b><small>${r.title}</small>
+            ${state.rel[c.id] === k ? '<i>💞 senin</i>' : `<button class="btn sm" data-rel="${k}">🪙 ${fmt(r.gift.cost)}</button>`}</div>`).join('')}</div>
+        <p class="hint">Bağ kurulunca yakınlık daha yavaş erir. Karakter başına tek bağ olur, yenisi eskisinin yerine geçer.</p>
         <div class="sec-title">Olaylar</div>
-        <div class="ev-grid">${EVENTS.map(ev => {
-          const tag = c.likes.includes(ev.id) ? '<i class="like">sever</i>' : c.dislikes.includes(ev.id) ? '<i class="hate">sevmez</i>' : '';
-          return `<div class="ev"><span>${ev.emoji}</span><b>${ev.label}</b><small>${st[ev.id] || 0} kez</small>${tag}</div>`;
-        }).join('')}</div>
+        <div class="ev-grid">${EVENTS.map(ev => `<div class="ev"><span>${ev.emoji}</span><b>${ev.label}</b><small>${st[ev.id] || 0} kez</small></div>`).join('')}</div>
       </div>
       <div class="cta-bar"><button class="follow" id="giftBtn">🎁</button><a class="btn pink" href="#/c/${c.id}">💬 Sohbet et</a></div>`;
     view.querySelectorAll('[data-lb]').forEach(img => img.onclick = () => lightbox(photos, +img.dataset.lb));
     $('#giftBtn').onclick = () => giftSheet(c, () => pageProfile(c));
+    view.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => sendRel(c, b.dataset.rel, () => pageProfile(c)));
+  }
+  function decayNote(c) {
+    if (!lastTouch(c)) return '';
+    const d = state.decay[c.id], days = idleDays(c), bond = !!state.rel[c.id];
+    if (d && d.n) return `<p class="hint decay">⏳ ${days} gündür yazmıyorsun · yakınlık −${d.n}${bond ? ' (bağ sayesinde yavaş eriyor)' : ''}</p>`;
+    if (days >= 1) return `<p class="hint">⏳ ${days} gündür yazmıyorsun. ${DECAY.grace} günü geçince yakınlık erimeye başlar.</p>`;
+    return '';
   }
 
   // ---------- Hediye ----------
-  function giftSheet(c, after) {
+  // Fırsat maliyeti: her fiyatın kaç mesaj ettiği, alınamayanlar soluk
+  const priceTag = n => `<small>🪙 ${fmt(n)}</small><i class="cost-eq">≈ ${msgWord(n)}</i>`;
+  function giftSheet(c, after, tab = 'gift') {
+    const cls = (n, w) => [w && 'wish', n > state.coins && 'poor'].filter(Boolean).join(' ');
     const s = sheet(`
       <div class="sheet-head"><b>${esc(c.name)}'e hediye</b>${coinPill()}</div>
+      <div class="tabs gift-tabs"><button data-tab="gift"${tab === 'gift' ? ' class="active"' : ''}>Hediye</button><button data-tab="rel"${tab === 'rel' ? ' class="active"' : ''}>💞 Yakınlık</button></div>
+      <p class="hint">Bakiyen ${msgWord(state.coins)} ya da ${fmt(Math.floor(state.coins / COST.voice * 60))} sn sesli arama eder.</p>
+      ${tab === 'gift' ? `
       <p class="hint">${WANT[want(c)].icon} ${WANT[want(c)].label}: ${WANT[want(c)].sub}</p>
       <div class="gift-grid">${GIFTS.map(g => {
         const w = (state.wish[c.id] || {}).g === g.id || state.sulk[c.id] === g.id;
-        return `<button data-g="${g.id}"${w ? ' class="wish"' : ''}><span>${g.emoji}</span><b>${g.name}</b><small>🪙 ${g.cost}${w ? ' · istiyor' : ''}</small></button>`;
-      }).join('')}</div>`);
+        return `<button data-g="${g.id}" class="${cls(g.cost, w)}"><span>${g.emoji}</span><b>${g.name}</b>${priceTag(g.cost)}${w ? '<i class="cost-eq">istiyor</i>' : ''}</button>`;
+      }).join('')}</div>` : `
+      <p class="hint">Bağ kurar, profilinde rozet olarak görünür ve yakınlığın daha yavaş erir. Tek bağ olur, yenisi eskisinin yerine geçer.</p>
+      <div class="gift-grid">${Object.entries(RELATIONS).map(([k, r]) => `<button data-rel="${k}" class="${cls(r.gift.cost, state.rel[c.id] === k)}"><span>${r.gift.emoji}</span><b>${r.tag} · ${r.title}</b>${priceTag(r.gift.cost)}${state.rel[c.id] === k ? '<i class="cost-eq">💞 senin</i>' : ''}</button>`).join('')}</div>`}`);
+    s.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { closeSheet(); giftSheet(c, after, b.dataset.tab); });
+    s.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { closeSheet(); sendRel(c, b.dataset.rel, after); });
     s.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
       const g = GIFTS.find(x => x.id === b.dataset.g);
       if (!spend(c, g.cost, 'gift', g.id)) return noCoins(g.cost);
@@ -1309,18 +1411,40 @@
       appendToOpen(c, me);
       const out = awake(c) ? [r.msg, ...r.extra] : [];
       deliver(c, out);
-      toast(`${g.emoji} ${g.name} gönderildi`);
+      toast(`${g.emoji} ${g.name} gönderildi · ${msgWord(g.cost)} gitti, ${msgWord(state.coins)} kaldı`);
       if (after) after();
     });
+  }
+  // Yakınlık hediyesi: bağ kurar (karakter başına tek bağ). Hediye etkileri giftReact'ten, tepki REL_REACT'ten gelir.
+  function sendRel(c, k, after) {
+    const r = RELATIONS[k], g = { id: 'rel-' + k, ...r.gift }, old = RELATIONS[state.rel[c.id]];
+    if (state.rel[c.id] === k) return toast(`💞 ${c.name} ile zaten ${r.tag} sensin`);
+    if (state.coins < g.cost) return noCoins(g.cost);
+    if (!confirm(`${c.name} ile ${r.title} (${r.tag}) bağı kurulsun mu?\n${g.emoji} ${g.name} · ${fmt(g.cost)} coin ≈ ${msgWord(g.cost)}\nSonra kalan: ${fmt(state.coins - g.cost)} coin ≈ ${msgWord(state.coins - g.cost)}${old ? `\nMevcut ${old.tag} bağının yerine geçer.` : ''}`)) return;
+    if (!spend(c, g.cost, 'rel', k)) return noCoins(g.cost);
+    state.gifts[c.id] = (state.gifts[c.id] || 0) + 1;
+    state.rel[c.id] = k;
+    const res = giftReact(c, g, awake(c));
+    const me = { from: 'me', text: `${g.emoji} ${g.name} gönderdi · ${r.tag} bağı`, gift: g.id, t: Date.now() };
+    chat(c).push(me);
+    if (!awake(c)) state.pending[c.id] = true;
+    save();
+    appendToOpen(c, me);
+    deliver(c, awake(c) ? [her(c, REL_REACT[k]), ...res.extra] : []);
+    burst(g.emoji);
+    toast(`💞 Artık ${c.name} ile ${r.tag} sensin`);
+    if (after) after();
   }
 
   // ---------- Sohbet ----------
   let openChat = null;
 
-  function msgHtml(m, c, prev) {
+  const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // tick: gönderdiğin mesajda görüldü işareti (gri: bekliyor, yeşil: gördü)
+  function msgHtml(m, c, prev, tick = true) {
     if (m.from === 'sys') return `<div class="sys">${esc(m.text)}</div>`;
     if (m.from === 'scene') return `<div class="scene"><div class="scene-tag">${m.emoji} ${esc(m.label)}</div>${esc(m.text)}</div>`;
-    if (m.from === 'me') return `<div class="msg me"><div class="bubble${m.gift ? ' gift' : ''}">${esc(m.text)}</div></div>`;
+    if (m.from === 'me') return `<div class="msg me">${tick ? `<span class="seen${m.seen ? '' : ' wait'}">${ICON_CHECK}</span>` : ''}<div class="bubble${m.gift ? ' gift' : ''}">${esc(m.text)}</div></div>`;
     const cont = prev && prev.from === 'her';
     const body = m.tph ? `<div class="bubble tph-b">${phCard(m.tph)}</div>`
       : m.img ? `<div class="bubble pic"><img src="${esc(m.img)}" alt="" data-pic></div>` : `<div class="bubble">${esc(m.text)}</div>`;
@@ -1340,6 +1464,14 @@
     state.unread[c.id] = 0;
     const msgs = chat(c);
     if (!msgs.length) msgs.push({ from: 'her', text: fill(c.greet, c), t: Date.now() });
+    // Eski mesajlar: cevaplanmış olanlar görülmüş sayılır
+    const lastHer = msgs.findLastIndex(m => m.from === 'her');
+    msgs.forEach((m, i) => { if (m.from === 'me' && !m.seen && i < lastHer) m.seen = m.t || Date.now(); });
+    const dc = state.decay[c.id];
+    if (dc && dc.n > dc.seen) {
+      msgs.push({ from: 'sys', text: `⏳ ${idleDays(c)} gündür yazmıyordun · yakınlık −${dc.n - dc.seen}`, t: Date.now() });
+      dc.seen = dc.n;
+    }
     save();
     updateBadge();
 
@@ -1358,7 +1490,7 @@
         </div>
         <div class="msgs" id="msgs">${msgs.map((m, i) => msgHtml(m, c, msgs[i - 1])).join('')}</div>
         <form class="composer" id="composer">
-          <input id="msgInput" placeholder="Mesaj yaz… (${COST.msg} coin)" autocomplete="off" maxlength="300">
+          <input id="msgInput" placeholder="Mesaj yaz… (${COST.msg} coin · ${msgWord(state.coins)}lık bakiye)" autocomplete="off" maxlength="300">
           <button class="send-btn" type="submit">${ICON_SEND}</button>
         </form>
         <div class="chat-tools">
@@ -1370,6 +1502,7 @@
       </div>`;
 
     const box = $('#msgs'), input = $('#msgInput');
+    seenLabel(c);
     box.scrollTop = box.scrollHeight;
     box.onclick = e => { if (e.target.dataset.pic !== undefined) lightbox([e.target.getAttribute('src')]); };
     $('#composer').onsubmit = e => { e.preventDefault(); if (send(c, input.value) !== false) input.value = ''; input.focus(); };
@@ -1398,17 +1531,39 @@
         sheet(`<div class="sheet-head"><b>${esc(c.name)} senin hakkında</b></div>
           ${rows.map(([k, v]) => `<div class="info-row"><span>${k}</span><b>${v ? esc(v) : '<i class="muted">bilmiyor</i>'}</b></div>`).join('')}
           <p class="hint">Sohbette “İzmirliyim”, “25 yaşındayım”, “adım Can”, “mühendis olarak çalışıyorum”, “kahve severim” gibi şeyler söylediğinde öğrenir.</p>`);
-      } else if (a === 'pin') {
-        state.pinned = pinned ? state.pinned.filter(x => x !== c.id) : [c.id, ...state.pinned].slice(0, 4);
-        save();
-        toast(pinned ? 'Sabitleme kaldırıldı' : 'En üste sabitlendi 📌');
-      } else if (a === 'gift') giftSheet(c);
-      else if (a === 'clear' && confirm(`${c.name} ile sohbet silinsin mi? (Yakınlık kalır)`)) {
-        delete state.chats[c.id];
-        delete state.pending[c.id];
-        save();
-        location.hash = '#/messages';
-      }
+      } else if (a === 'pin') togglePin(c);
+      else if (a === 'gift') giftSheet(c);
+      else if (a === 'clear' && deleteChat(c)) location.hash = '#/messages';
+    });
+  }
+
+  function togglePin(c) {
+    const pinned = state.pinned.includes(c.id);
+    if (!pinned && state.pinned.length >= 10) { toast('En fazla 10 sohbet sabitlenebilir'); return false; }
+    state.pinned = pinned ? state.pinned.filter(x => x !== c.id) : [c.id, ...state.pinned];
+    save();
+    toast(pinned ? 'Sabitleme kaldırıldı' : 'En üste sabitlendi 📌');
+    return true;
+  }
+  function deleteChat(c) {
+    if (!confirm(`${c.name} ile sohbet silinsin mi? (Yakınlık kalır)`)) return false;
+    delete state.chats[c.id];
+    delete state.pending[c.id];
+    state.pinned = state.pinned.filter(x => x !== c.id);
+    save();
+    return true;
+  }
+  function rowMenu(c) {
+    const pinned = state.pinned.includes(c.id);
+    const s = sheet(`
+      <div class="sheet-head"><b>${esc(c.name)}</b></div>
+      <div class="menu-list">
+        <button data-a="pin">📌 ${pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}</button>
+        <button data-a="clear" class="danger">🗑️ Sohbeti sil</button>
+      </div>`);
+    s.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      closeSheet();
+      if (b.dataset.a === 'pin' ? togglePin(c) : deleteChat(c)) pageMessages();
     });
   }
 
@@ -1416,14 +1571,38 @@
     if (openChat !== c.id) return;
     const box = $('#msgs'), msgs = chat(c);
     box.insertAdjacentHTML('beforeend', msgHtml(m, c, msgs[msgs.length - 2]));
+    seenLabel(c);
     box.scrollTop = box.scrollHeight;
     refreshHead(c);
+  }
+
+  // Görüldü: karakter uyanıkken cevaplamaya başlayınca son mesajların görülür. Son mesaj seninse ve görüldüyse altında "Görüldü 21:04".
+  function markSeen(c) {
+    const msgs = chat(c), now = Date.now();
+    let changed = false;
+    for (let i = msgs.length - 1; i >= 0 && msgs[i].from !== 'her'; i--) if (msgs[i].from === 'me' && !msgs[i].seen) { msgs[i].seen = now; changed = true; }
+    if (!changed) return;
+    save();
+    if (openChat !== c.id) return;
+    document.querySelectorAll('#msgs .seen.wait').forEach(el => el.classList.remove('wait'));
+    seenLabel(c);
+  }
+  function seenLabel(c) {
+    const box = $('#msgs');
+    if (!box || openChat !== c.id) return;
+    const old = $('#seenLabel');
+    if (old) old.remove();
+    const last = chat(c).findLast(m => m.from !== 'sys');
+    if (last && last.from === 'me' && last.seen && !$('#typing')) {
+      box.insertAdjacentHTML('beforeend', `<div class="seen-label" id="seenLabel">Görüldü ${new Date(last.seen).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })}</div>`);
+    }
   }
 
   function showTyping(c, on) {
     if (openChat !== c.id) return;
     const old = $('#typing');
     if (old) old.remove();
+    if (on) { const sl = $('#seenLabel'); if (sl) sl.remove(); }
     if (on) {
       const box = $('#msgs');
       box.insertAdjacentHTML('beforeend', `<div class="msg her" id="typing">${ava(c, 36, { dot: false, unread: false })}<div class="bubble"><span class="typing-dots"><i></i><i></i><i></i></span></div></div>`);
@@ -1449,6 +1628,8 @@
     out = limitBubbles(out);
     let p = queues[c.id] || Promise.resolve();
     const slow = moodState(c).key === 'low' ? 1.6 : 1;
+    const last = chat(c).findLast(m => m.from !== 'sys');
+    if (awake(c) && last && last.from === 'me' && !last.seen) p = p.then(() => new Promise(res => setTimeout(() => { markSeen(c); res(); }, (500 + Math.random() * 700) * slow)));
     out.forEach(m => {
       p = p.then(() => new Promise(res => {
         const typing = m.from === 'her';
@@ -1669,9 +1850,6 @@
         <div class="card" style="margin-top:12px">
           <div class="sec-title" style="margin-top:0">Coin</div>
           <div class="info-row"><span>Bakiye</span><b>🪙 <span class="coin-num">${fmt(state.coins)}</span></b></div>
-          <div class="info-row"><span>Mesaj</span><b>${COST.msg} coin</b></div>
-          <div class="info-row"><span>📞 Sesli arama</span><b>${COST.voice} coin/dk</b></div>
-          <div class="info-row"><span>📹 Görüntülü arama</span><b>${COST.video} coin/dk</b></div>
           <div class="lab-pair">
             <a class="btn pink" href="#/recharge">🪙 Coin yükle</a>
             <a class="btn ghost" href="#/coins">📜 Coin geçmişi</a>
@@ -1679,15 +1857,6 @@
         </div>
         ${best.length ? `<div class="card" style="margin-top:12px"><div class="sec-title" style="margin-top:0">En yakınların</div>
           ${best.map(c => `<a class="row" href="#/c/${c.id}">${ava(c, 48)}<div class="info"><div class="name">${esc(c.name)} <small class="muted">${aff(c)}</small></div><div class="bar light"><i style="width:${aff(c)}%"></i></div></div></a>`).join('')}</div>` : ''}
-        <div class="card" style="margin-top:12px">
-          <div class="sec-title" style="margin-top:0">Komutlar</div>
-          <p class="hint">Olaylar sadece <b>anlatımla</b> başlar: ne yaptığını yaz. “Doggy yapalım mı?” gibi sorarsan ya da onun teklifine “evet” dersen o ne yaptığını anlatarak olayı kendisi başlatır (creampie/yüzüne gibi bitirişlerde seni davet eder). Yakınlık şartı yok; sadece yorgun/gerginse reddeder (davet ettiyse reddetmez).</p>
-          ${EVENTS.map(ev => `<div class="info-row"><span>${ev.emoji} ${ev.label}</span><b>“${esc(ev.act || ev.say)}”</b></div>`).join('')}
-          <p class="hint">Olaydan sonraki ${TEMPO.turns} mesajda ${TEMPO.kinds.map(k => `“${k.ex}”`).join(', ')} yazarsan aynı olay sürer. Creampie'den sonra “${CP.kal.ex}”, “${CP.tekrar.ex}”; içindeyken “${CP.cikar.ex}” sahneyi bitirir.</p>
-          <p class="hint">Olay sürerken de anlatmaya devam et (“bacaklarını omzuma alıyorum”, “saçlarını çekiyorum”, “ağzına verdim emiyorsun”): hangi olaya uyduğunu anlayıp tepki verir, ayrıntılara (saç, şaplak, boyun…) ayrıca karşılık verir, başka bir olaya geçtiysen onu başlatır. Kendisi gelebilir, boşalmanı isteyebilir; “boşalmak üzereyim” dersen tercihine göre yer söyler ya da “dayan” der, “boşaldım (içine / ağzına / üstüne)” sahneyi bitirir.</p>
-          <p class="hint">Her karakterin acı katsayısı var: sert tempo acıyı artırır, cevapları acıya göre değişir. Yüksek tempoda “çıkar” isteyebilir; devam edebilirsin ama acı dayanılmazsa sahneyi kendisi bitirir.</p>
-          <p class="hint">Yaş, şehir, göğüs, kalça, boy, meslek, hobi, “kendini anlat”, “fotoğraf at”, “beni hatırlıyor musun” gibi şeyler de cevaplanır. İltifat, hediye ve beğeni yakınlığı artırır, hakaret düşürür.</p>
-        </div>
         <a class="card lab-link" href="#/panel" style="margin-top:12px">
           <span class="em">${panelOpen() ? '🔓' : '🔒'}</span>
           <div class="txt"><b>Geliştirici paneli</b><small>Deney, Fotoğraf Deneyi, Kitaplık, Tüm Cevaplar · şifreli</small></div>
@@ -1860,17 +2029,47 @@
     };
   }
 
+  // Özet (son 7 gün, harcama günlüğü state.lab.log'dan), nereye gittiği, kime gittiği; hareketler gün gün ve günün neti
   function pageCoins() {
-    const h = W().history;
+    const h = W().history, now = Date.now();
+    const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+    const week = state.lab.log.filter(x => now - x.t < 7 * DAY);
+    const spent7 = week.reduce((a, x) => a + x.n, 0);
+    const today0 = new Date().setHours(0, 0, 0, 0);
+    const spentToday = week.filter(x => x.t >= today0).reduce((a, x) => a + x.n, 0);
+    const loaded7 = h.filter(x => x.amount > 0 && now - x.t < 7 * DAY).reduce((a, x) => a + x.amount, 0);
+    const byKind = {};
+    week.forEach(x => { byKind[x.kind] = (byKind[x.kind] || 0) + x.n; });
+    const kinds = Object.entries(byKind).sort((a, b) => b[1] - a[1]);
+    const KIND_ICON = { msg: '💬', gift: '🎁', rel: '💞', voice: '📞', video: '📹' };
+    const top = Object.entries(state.spentBy).map(([id, n]) => [byId(id), n]).filter(([c, n]) => c && n > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const bars = (rows, max) => rows.map(([label, n]) => `
+      <div class="spend-row"><span>${label}</span><div class="bar light"><i style="width:${Math.max(3, n / max * 100)}%"></i></div><b>${fmt(n)}</b></div>`).join('');
+    const dayLabel = t => { const d = new Date(t).setHours(0, 0, 0, 0); return d === today0 ? 'Bugün' : d === today0 - DAY ? 'Dün' : new Date(t).toLocaleDateString('tr', { day: 'numeric', month: 'long', weekday: 'long' }); };
+    const days = [];
+    h.forEach(x => { const k = new Date(x.t).toDateString(); if (!days.length || days[days.length - 1].k !== k) days.push({ k, t: x.t, items: [] }); days[days.length - 1].items.push(x); });
     view.innerHTML = `
       <div class="eco light-page">
         <div class="eco-head">${BACK('#/recharge')}<h1>Coin Geçmişi</h1><span></span></div>
+        <div class="card spend-sum" style="margin:0 16px 12px">
+          <div class="spend-big"><small>Son 7 günde harcanan</small><b class="minus">−${fmt(spent7)}</b><i class="cost-eq">≈ ${msgWord(spent7)}</i></div>
+          <div class="spend-mini">
+            <div><small>Bugün</small><b>−${fmt(spentToday)}</b></div>
+            <div><small>7 günde yüklenen</small><b>+${fmt(loaded7)}</b></div>
+            <div><small>Bakiye</small><b>${fmt(state.coins)}</b><i class="cost-eq">≈ ${msgWord(state.coins)}</i></div>
+          </div>
+          ${kinds.length ? `<div class="sec-title">Nereye gitti <small class="muted">7 gün</small></div>${bars(kinds.map(([k, n]) => [`${KIND_ICON[k] || '🪙'} ${SPEND_LABEL[k] || k}`, n]), kinds[0][1])}` : ''}
+          ${top.length ? `<div class="sec-title">Kime gitti <small class="muted">toplam</small></div>${bars(top.map(([c, n]) => [esc(c.name), n]), top[0][1])}` : ''}
+        </div>
         <div class="card" style="margin:0 16px">
-          ${h.length ? h.map(x => `
+          ${days.length ? days.map(d => {
+            const net = d.items.reduce((a, x) => a + x.amount, 0);
+            return `<div class="hist-day"><b>${dayLabel(d.t)}</b><span class="${net >= 0 ? 'plus' : 'minus'}">net ${sign(net)}</span></div>` + d.items.map(x => `
             <div class="hist">
-              <div><b>${esc(x.reason)}</b><small>${new Date(x.t).toLocaleString('tr', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></div>
-              <span class="${x.amount >= 0 ? 'plus' : 'minus'}">${x.amount >= 0 ? '+' : ''}${fmt(x.amount)}</span>
-            </div>`).join('') : '<div class="empty">Henüz hareket yok</div>'}
+              <div><b>${esc(x.reason)}</b><small>${new Date(x.t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })}${x.amount < 0 ? ` · ≈ ${msgWord(-x.amount)}` : ''}</small></div>
+              <span class="${x.amount >= 0 ? 'plus' : 'minus'}">${sign(x.amount)}</span>
+            </div>`).join('');
+          }).join('') : '<div class="empty">Henüz hareket yok</div>'}
         </div>
       </div>`;
   }
@@ -1926,6 +2125,23 @@
         <a class="card lab-link" href="#/cevaplar"><span class="em">📜</span><div class="txt"><b>Tüm Cevaplar</b><small>Her kural, şart ve cümle</small></div></a>
         <a class="card lab-link" href="#/kitap"><span class="em">📚</span><div class="txt"><b>Kitaplık</b><small>Sistemler nasıl çalışır</small></div></a>
       </div>
+      <details class="card panel-fold" style="margin-top:10px">
+        <summary><b>⌨️ Komutlar</b><small>Olayları başlatan ve sürdüren yazılar</small></summary>
+        <p class="hint">Olaylar sadece <b>anlatımla</b> başlar: ne yaptığını yaz. “Doggy yapalım mı?” gibi sorarsan ya da onun teklifine “evet” dersen o ne yaptığını anlatarak olayı kendisi başlatır (creampie/yüzüne gibi bitirişlerde seni davet eder). Yakınlık şartı yok; sadece yorgun/gerginse reddeder (davet ettiyse reddetmez).</p>
+        ${EVENTS.map(ev => `<div class="info-row"><span>${ev.emoji} ${ev.label}</span><b>“${esc(ev.act || ev.say)}”</b></div>`).join('')}
+        <p class="hint">Olaydan sonraki ${TEMPO.turns} mesajda ${TEMPO.kinds.map(k => `“${k.ex}”`).join(', ')} yazarsan aynı olay sürer. Creampie'den sonra “${CP.kal.ex}”, “${CP.tekrar.ex}”; içindeyken “${CP.cikar.ex}” sahneyi bitirir.</p>
+        <p class="hint">Olay sürerken de anlatmaya devam et (“bacaklarını omzuma alıyorum”, “saçlarını çekiyorum”, “ağzına verdim emiyorsun”): hangi olaya uyduğunu anlayıp tepki verir, ayrıntılara (saç, şaplak, boyun…) ayrıca karşılık verir, başka bir olaya geçtiysen onu başlatır. Kendisi gelebilir, boşalmanı isteyebilir; “boşalmak üzereyim” dersen tercihine göre yer söyler ya da “dayan” der, “boşaldım (içine / ağzına / üstüne)” sahneyi bitirir.</p>
+        <p class="hint">Her karakterin acı katsayısı var: sert tempo acıyı artırır, cevapları acıya göre değişir. Yüksek tempoda “çıkar” isteyebilir; devam edebilirsin ama acı dayanılmazsa sahneyi kendisi bitirir.</p>
+        <p class="hint">Yaş, şehir, göğüs, kalça, boy, meslek, hobi, “kendini anlat”, “fotoğraf at”, “beni hatırlıyor musun” gibi şeyler de cevaplanır. İltifat, hediye ve beğeni yakınlığı artırır, hakaret düşürür.</p>
+      </details>
+      <details class="card panel-fold" style="margin-top:10px">
+        <summary><b>💗 Sevdikleri</b><small>Karakterlerin sevdiği ve sevmediği olaylar</small></summary>
+        ${CHARACTERS.map(c => {
+          const evs = ids => ids.map(id => EVENTS.find(e => e.id === id)).filter(Boolean).map(e => `${e.emoji} ${e.label}`).join(', ') || '—';
+          return `<a class="like-row" href="#/p/${c.id}">${ava(c, 36, { dot: false, unread: false })}<div><b>${esc(c.name)}</b>
+            <small><i class="like">sever</i> ${evs(c.likes)}</small><small><i class="hate">sevmez</i> ${evs(c.dislikes)}</small></div></a>`;
+        }).join('')}
+      </details>
       <button class="btn ghost block" id="rerollBtn" style="margin-top:16px">🎲 Yeni karakterler üret</button>
       <div class="lab-pair">
         <button class="btn ghost" id="panelPass">🔑 Şifreyi değiştir</button>
@@ -2010,7 +2226,7 @@
     const c = labChar();
     const msgs = labRun(() => chat(c).slice());
     const box = $('#msgs');
-    box.innerHTML = msgs.map((m, i) => (m.dbg ? `<div class="sys dbg">${esc(m.text)}</div>` : msgHtml(m, c, msgs[i - 1]))).join('')
+    box.innerHTML = msgs.map((m, i) => (m.dbg ? `<div class="sys dbg">${esc(m.text)}</div>` : msgHtml(m, c, msgs[i - 1], false))).join('')
       || '<div class="sys">Bir şey yaz ya da 🧪 Testler\'den seç.</div>';
     box.scrollTop = box.scrollHeight;
     const a = labRun(() => aff(c)), ms = labRun(() => moodState(c)), mm = labRun(() => ({ ...mem(c) })), en = labRun(() => Math.round(mood(c).e));
@@ -2397,7 +2613,7 @@
   // ---------- Dış sayfalar (js/books.js: Kitaplık, Tüm Cevaplar) ----------
   const api = {
     esc, pick, cap, byId, ava, sheet, closeSheet, toast, cityLoc, profilePhoto, phCard, PH_STYLE,
-    STYLES, MOOD_PRESET, MSG_COST: () => msgCost(), COST, COIN_START, RECHARGE_PACKS,
+    STYLES, MOOD_PRESET, MSG_COST: () => msgCost(), COST, COIN_START, RECHARGE_PACKS, DECAY,
     // Bir karakter için metni doldurur (kullanıcı adı yerine "Can" gibi örnek)
     fill: (s, c, x) => labRun(() => fill(s, c, x)),
     lines: (src, c) => lines(src, c),
@@ -2415,6 +2631,7 @@
     // Laboratuvar sayfaları şifreli panelin arkasında
     if (PANEL_PAGES.includes(page) && !panelOpen()) { history.replaceState(null, '', '#/panel'); page = 'panel'; }
     openChat = null;
+    if (CHARACTERS.filter(decayAff).length) save();
     const c = id && byId(id);
     const ext = window.BQ_PAGES && BQ_PAGES[page];
     app.classList.toggle('no-nav', ['c', 'p', 'lab', 'fotolab', 'recharge', 'coins'].includes(page) || !!ext);

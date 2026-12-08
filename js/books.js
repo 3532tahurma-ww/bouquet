@@ -118,8 +118,8 @@
             ['🪙 Yükleme', 'Coin bakiyesi, paketler, 👛 cüzdan ve Coin Geçmişi. Coin rozetine ya da Ben → Coin yükle\'ye bas.'],
             ['💬 Mesaj', 'Sohbetlerin. Karakterler sana kendiliğinden de yazar. ⋮ menüsünden sabitle (en fazla 4), sil, “Hakkımda bildikleri”.'],
             ['📸 Akış', 'Karakterlerin paylaşımları. Beğeni yakınlığı +1 artırır, yorum sohbete düşer.'],
-            ['👤 Ben', 'Adın, istatistikler, komutlar, hesap ve 🔒 Geliştirici paneli.'],
-            ['🔒 Geliştirici paneli', 'Şifreli. Uygulamayı laboratuvara çeviren her şey burada: Deney, Fotoğraf Deneyi, Tüm Cevaplar, bu Kitaplık ve yeni karakter üretme.'],
+            ['👤 Ben', 'Adın, istatistikler, coin bakiyesi, hesap ve 🔒 Geliştirici paneli.'],
+            ['🔒 Geliştirici paneli', 'Şifreli. Uygulamayı laboratuvara çeviren her şey burada: Deney, Fotoğraf Deneyi, Tüm Cevaplar, bu Kitaplık, komutlar, karakterlerin sevdiği / sevmediği olaylar ve yeni karakter üretme.'],
             ['🧪 Deney', 'Gerçek verilere dokunmayan test sohbeti (panelde).'],
             ['📜 Tüm Cevaplar', 'Her kuralın tetikleyicisi, şartı, etkisi ve bütün cümleleri (panelde).']
           ]) +
@@ -148,6 +148,8 @@
           h('Yazıyor… süresi') +
           note(`Gerçek mesajlaşmalar: ${link('ornek', undefined, 'Örnek Sohbetler')}`) +
           p('Her baloncuk 0,6 sn + harf başına 25 ms (en fazla 1,6 sn ek) bekler; fotoğraf +0,9 sn. Karakter yorgunsa süre 1,6 katına çıkar. Uyuyorsa hiç cevap vermez, uyanınca bekleyen son mesajına döner.') +
+          h('Görüldü') +
+          p('Gönderdiğin her mesajın yanında bir işaret var: <b>gri</b> = henüz görmedi, <b>yeşil</b> = gördü. Uyanıksa 0,5–1,2 sn içinde (yorgunsa 1,6 katı) mesajını görür, sonra yazmaya başlar; uyuyorsa uyanana kadar gri kalır. Son mesaj seninse ve gördüyse altında <b>“Görüldü 21:04”</b> yazar; cevap vermezse orada kalır.') +
           h('Baloncuk sayısı') +
           p('Bir cevapta <b>en fazla 2 yazı baloncuğu</b> gelir: fazlası ikinci baloncuğa eklenir. İki baloncuk yan yanaysa %50 ihtimalle tek baloncukta birleşir. Sahne kutuları ve fotoğraf kartları baloncuk sayılmaz.') },
 
@@ -162,11 +164,29 @@
             ['Olay kabul edilince', '+3 (sevdiği olaysa +6)'],
             ...GIFTS.map(g => [`${g.emoji} ${g.name} hediye`, `+${g.aff} × ton çarpanı`])
           ]) +
-          note(`Hediye çarpanları: ${TONES.map(t => `${TONE_ICON[t]} ${A.STYLES[t]} ×${GIFT_MULT[t]}`).join(' · ')}. ${link('hediye', 0, 'Hediye Kitabı')}`) },
+          note(`Hediye çarpanları: ${TONES.map(t => `${TONE_ICON[t]} ${A.STYLES[t]} ×${GIFT_MULT[t]}`).join(' · ')}. ${link('hediye', 0, 'Hediye Kitabı')}`) +
+          h('⏳ Erime (bakım)') +
+          p(`Son mesajından ya da hediyenden <b>${A.DECAY.grace} gün</b> sonra yakınlık erimeye başlar: her gün <b>−${A.DECAY.perDay}</b>. Erimenin başladığı değerin <b>%${A.DECAY.keep * 100}</b>'inin altına inmez. Yazdığın ya da hediye gönderdiğin an erime durur; düşen puan geri gelmez, yeni sessizlik yeniden ${A.DECAY.grace} günlük süreyle başlar.`) +
+          ul([
+            '<b>Sohbete dönünce</b> “⏳ N gündür yazmıyordun · yakınlık −X” diye bir sistem satırı çıkar.',
+            `<b>Profilde</b> yazmadığın gün sayısı ve eriyen puan görünür; 1 gün sonra “${A.DECAY.grace} günü geçince erimeye başlar” uyarısı çıkar.`,
+            'Hiç yazmadığın karakterde erime olmaz.'
+          ]) +
+          h('💞 Yakınlık bağı') +
+          p('Hediye ekranındaki <b>💞 Yakınlık</b> sekmesinden ya da profildeki <b>Yakınlık bağı</b> bölümünden kurulur. Bağ hediyesi normal bir hediye gibi de sayılır (yakınlık, ruh hali, istek ve küslük, fotoğraf hakkı); karakter bağa özel bir cümleyle karşılık verir.') +
+          tb(['Bağ', 'Hediye', 'Coin', 'Yakınlık'], Object.values(RELATIONS).map(r => [`${r.tag} · ${r.title}`, `${r.gift.emoji} ${r.gift.name}`, r.gift.cost.toLocaleString('tr-TR'), `+${r.gift.aff} × ton çarpanı`])) +
+          ul([
+            '<b>Tek bağ:</b> bir karakterle tek bağın olur; yenisini kurarsan eskisinin yerine geçer (eski bağın coin\'i geri gelmez).',
+            `<b>Erimeyi yavaşlatır:</b> bağlı karakterde yakınlık günde −${A.DECAY.relPerDay} erir ve başlangıç değerinin %${A.DECAY.relKeep * 100}'inin altına inmez.`,
+            '<b>Rozet:</b> profilde, ana sayfa kartında ve listelerde 💞 rozet olarak görünür.',
+            'Karakterler yeniden üretilince bağlar silinir.'
+          ]) +
+          h('Bağ kurulunca') + Object.entries(RELATIONS).map(([k, r]) => h(`${r.gift.emoji} ${r.tag}`) + toneTable(REL_REACT[k])).join('') },
 
         { title: '🪙 Coin ve yükleme', body: () =>
           p(`Her harcama bakiyeden düşer. Yeni hesap <b>${A.COIN_START.toLocaleString('tr-TR')} coin</b> ile başlar. Bakiye yetmezse mesaj / hediye gitmez (yazdığın kutuda kalır) ve Yükleme ekranı açılır. Deney sohbetindeki mesajlar coin harcamaz.`) +
-          tb(['Ne', 'Coin'], [['💬 Gönderdiğin her mesaj', A.COST.msg], ['📞 Sesli arama', `${A.COST.voice} / dk`], ['📹 Görüntülü arama', `${A.COST.video} / dk`], ...GIFTS.map(g => [`${g.emoji} ${g.name}`, g.cost])]) +
+          tb(['Ne', 'Coin'], [['💬 Gönderdiğin her mesaj', A.COST.msg], ['📞 Sesli arama', `${A.COST.voice} / dk`], ['📹 Görüntülü arama', `${A.COST.video} / dk`], ...GIFTS.map(g => [`${g.emoji} ${g.name}`, g.cost]), ...Object.values(RELATIONS).map(r => [`💞 ${r.gift.emoji} ${r.tag} bağı`, r.gift.cost])]) +
+          p('Hediye ekranında her fiyatın altında kaç mesaj ettiği (≈ N mesaj) ve bakiyenin kaç mesaj / kaç sn sesli arama ettiği yazar; parası yetmeyen hediyeler soluk görünür. Mesaj kutusunda bakiyenin kaç mesajlık olduğu görünür.') +
           h('Yükleme (simülasyon)') +
           p('Gerçek ödeme yoktur; ₺ fiyatlar sadece görünüm içindir. Paketler <b>👛 Cüzdan</b>dan ödenir, cüzdana da dokunarak para eklenir.') +
           tb(['Paket', 'Bonus', 'Fiyat'], A.RECHARGE_PACKS.map(p => [p.coins.toLocaleString('tr-TR'), p.bonus ? '+' + p.bonus.toLocaleString('tr-TR') : '—', p.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) + ' ₺'])) +
@@ -176,7 +196,7 @@
             '<b>Hızlı dokunma:</b> son 10 sn’de 8’den fazla dokunuşta miktar düşer, 25’te en aza (0,20 ₺) iner; yavaşlayınca toparlanır.',
             '<b>Gelişimler</b> (cüzdandan alınır, 10 seviye): 💰 Dokunuş değeri her seviye +%25, 📈 Limitler her seviye +%20.'
           ]) +
-          p('<b>Coin Geçmişi</b> (Yükleme → sağ üst) her yüklemeyi (+) ve harcamayı (−, kime ve ne için) gösterir; son 200 hareket.') },
+          p('<b>Coin Geçmişi</b> (Yükleme → sağ üst): üstte son 7 günde harcanan (≈ kaç mesaj), bugün harcanan, 7 günde yüklenen ve bakiye; “Nereye gitti” (mesaj, hediye, yakınlık, arama; 7 gün) ve “Kime gitti” (en çok harcadığın 5 karakter) çubukları. Altta hareketler gün gün, her günün neti ile; son 200 hareket.') },
 
         { title: '📞 Arama', body: () =>
           p(`Sohbetin altındaki <b>📞 Sesli</b> ve <b>📹 Görüntülü</b> butonlarıyla açılır. Ücret <b>dakika başında peşin</b> düşer (sesli ${A.COST.voice}, görüntülü ${A.COST.video} coin/dk); bakiye yetmezse arama kendiliğinden kapanır. Kapanınca sohbete süre ve harcanan coin yazılır, karakter bir veda mesajı atar. Görüşme metni sohbete kaydedilmez.`) +
@@ -467,7 +487,7 @@
             <li>İstediği hediye (ya da Çok istekli için en az o değerde bir hediye) gelirse yakınlık ×1,5.</li>
             <li>İstekli ${WANT.istekli.turns} mesaj bekler, gelmezse sitem eder ve unutur. Çok istekli ${WANT.cok.turns} mesaj bekler, gelmezse <b>küser</b>.</li>
             <li><b>Küsken</b> sadece hediyesini sorar, olay kabul etmez, kendiliğinden yazmaz; ${GIFT_BIG}+ coinlik bir hediyeyle barışır.</li>
-            <li><b>Fotoğraf şartı:</b> İstekli ${'🔥'.repeat(WANT.istekli.photoLv)}+ fotoğraflar için orta (30+), Çok istekli her fotoğraf için yüksek (${GIFT_BIG}+) hediye ister. Hediye gelince istediğin fotoğrafı atar. Şartsız gönderdiğin yeterli bir hediye sonraki fotoğraf için hak olur (en çok 3).</li>
+            <li><b>Fotoğraf şartı:</b> İstekli ${'🔥'.repeat(WANT.istekli.photoLv)}+ fotoğraflar için orta (${GIFT_MID}+), Çok istekli her fotoğraf için yüksek (${GIFT_BIG}+) hediye ister. Hediye gelince istediğin fotoğrafı atar. Şartsız gönderdiğin yeterli bir hediye sonraki fotoğraf için hak olur (en çok 3).</li>
           </ol>` +
           h('Fotoğraf için hediye isterken') + toneTable(GIFT_WISH.photoAsk) + h('Hediye gelince fotoğrafla') + toneTable(GIFT_WISH.photoGot) +
           h('İsterken') + toneTable(GIFT_WISH.ask) + h('Çok istekli isterken') + toneTable(GIFT_WISH.askBig) + h('Küsünce') + toneTable(GIFT_WISH.sulk) +
