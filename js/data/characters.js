@@ -38,6 +38,36 @@ window.CHAR_POOL = {
     horny: ['yaramaz', 'ateş', 'şeytan', 'kedicik', 'gececi', 'tehlike', 'vişne', 'fıstık', 'acıbiber', 'kızıl', 'baharat']
   },
   nickChance: .45,
+  // Görünen ad süsleri: eski rnd sırasını bozmaz, mix() ile seçilir. name = süslü, nick = sade (cümle içinde)
+  deco: {
+    extraChance: 45, year: 2026,
+    roots: {
+      romantik: ['babygirl', 'honey', 'moonchild', 'angel', 'sugar', 'peach', 'cherry', 'bunny', 'dreamy', 'sweetie', 'gülücük', 'pofuduk'],
+      notr: ['lowkey', 'offline', 'mood', 'nope', 'stoic', 'grey', 'random', 'beige', 'sessizce', 'yalnızkurt'],
+      horny: ['badgirl', 'kitty', 'spicy', 'naughty', 'wild', 'lilith', 'danger', 'foxy', 'vixen', 'cherrybomb', 'gecekuşu']
+    },
+    jobTag: {
+      'Grafik tasarımcı': 'design', 'Barmen': 'barmaid', 'Hukuk öğrencisi': 'law', 'Otel animatörü': 'anim', 'Avukat': 'av',
+      'Üniversite öğrencisi': 'uni', 'Hemşire': 'nurse', 'Yazılımcı': 'dev', 'Model': 'model', 'Restoran sahibi': 'chef',
+      'Öğretmen': 'ogretmen', 'Fitness eğitmeni': 'fit', 'Hostes': 'fly', 'Dövmeci': 'ink', 'Psikolog': 'psk',
+      'Fotoğrafçı': 'photo', 'Diş hekimi': 'dr', 'Kuaför': 'hair'
+    },
+    // fx: [efekt, ağırlık], frame: çerçeve olasılığı (%), $ = ad
+    styles: {
+      romantik: {
+        fx: [['none', 5], ['stretch', 2], ['script', 2], ['bubble', 1], ['smallcaps', 2]], frame: 60,
+        frames: ['꒰ $ ꒱', '$ ♡', '♡ $ ♡', '˚₊‧ $ ‧₊˚', '✿ $', '$ 🌸', '$ 🎀', '🧸 $', '$ ☾', '⁺˖ $ ˖⁺', '$ 💕', '🍓 $']
+      },
+      notr: {
+        fx: [['none', 8], ['smallcaps', 2], ['fullwidth', 1], ['strike', 1], ['leet', 1]], frame: 30,
+        frames: ['[ $ ]', '$ ·', '· $ ·', '$ ☁', '$ ⌁', '— $', '$ ◦', '☕ $', '$ 📚', '$ 🌙']
+      },
+      horny: {
+        fx: [['none', 3], ['bold', 2], ['script', 1], ['xx', 2], ['mixcase', 1], ['leet', 1], ['caps', 1], ['stretch', 1]], frame: 75,
+        frames: ['⛧ $ ⛧', '$ 🔥', '😈 $', '$ 🖤', '⸸ $ ⸸', '🍒 $ 🍒', '$ 😏', '× $ ×', '⚡ $', '$ 💋', '🌶️ $']
+      }
+    }
+  },
   // [şehir, ağırlık, plaka, Akış paylaşımı]
   cities: [
     ['İstanbul', 6, '34', 'Boğaz\'da çay keyfi 🌊'], ['Ankara', 3, '06', 'Kuğulu Park\'ta yürüyüş 🦢'], ['İzmir', 3, '35', 'Kordon\'da gün batımı 🌅'],
@@ -95,9 +125,9 @@ window.CHAR_POOL = {
   },
   // Sonradan eklenen olaylar: [10'da sever, 10'da sevmez] (havuzları değiştirmez, eski karakterler aynı kalır)
   newEvents: {
-    romantik: { emzirme: [4, 1], cunni: [5, 1] },
-    notr: { emzirme: [1, 3], cunni: [3, 1] },
-    horny: { emzirme: [4, 1], cunni: [6, 0] }
+    romantik: { emzirme: [4, 1], cunni: [5, 1], gogusarasi: [3, 2], mutfak: [3, 2], yuzotur: [2, 3], parmak: [5, 1] },
+    notr: { emzirme: [1, 3], cunni: [3, 1], gogusarasi: [3, 2], mutfak: [3, 2], yuzotur: [2, 2], parmak: [4, 1] },
+    horny: { emzirme: [4, 1], cunni: [6, 0], gogusarasi: [6, 1], mutfak: [7, 0], yuzotur: [7, 0], parmak: [6, 0] }
   },
   boob: ['A', 'B', 'B', 'C', 'C', 'D', 'DD'],
   butt: ['Küçük', 'Orta', 'Orta', 'Dolgun', 'Büyük'],
@@ -124,6 +154,35 @@ window.makeCharacters = function (seed) {
   const tag = seed.toString(36).slice(-3);
   // Sonradan eklenen alanlar ayrı bir karıştırmayla seçilir; eski tohumların karakterleri değişmesin
   const mix = (i, k) => Math.imul((seed >>> 0) ^ Math.imul(i + 1, 0x9E3779B1) ^ Math.imul(k, 0x85EBCA6B), 0xC2B2AE35) >>> 0;
+  // Görünen ad süsleri (yalnızca mix ile, rnd sırası değişmez)
+  const D = P.deco;
+  const hp = (i, k, a) => a[mix(i, k) % a.length];
+  const hw = (i, k, list) => { let r = mix(i, k) % list.reduce((a, x) => a + x[1], 0); return (list.find(x => (r -= x[1]) < 0) || list[0])[0]; };
+  const withLi = w => { const v = (w.match(/[aeıioöuü]/g) || ['e']).pop(); return w + 'l' + { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[v]; };
+  const cp = (lo, dg) => ch => { const a = ch.charCodeAt(0); return a >= 97 && a <= 122 ? String.fromCodePoint(lo + a - 97) : dg && a >= 48 && a <= 57 ? String.fromCodePoint(dg + a - 48) : ch; };
+  const FONTS = {
+    bold: cp(0x1D41A, 0x1D7CE), script: cp(0x1D4EA), fullwidth: cp(0xFF41, 0xFF10), bubble: cp(0x24D0),
+    smallcaps: ch => { const k = 'abcdefghijklmnopqrstuvwxyz'.indexOf(ch); return k < 0 ? ch : 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ'[k]; },
+    strike: ch => /[a-z0-9]/.test(ch) ? ch + '̶' : ch
+  };
+  // Türkçe harflerin font karşılığı yok: öyle adlara font uygulanmaz
+  const font = (s, f) => /[çğıöşü]/.test(s) ? s : [...s].map(f).join('');
+  const FX = {
+    stretch: s => s.replace(/([a-zçğıöşü])$/, x => x.repeat(3)),
+    leet: s => s.replace(/[aeio]/g, x => ({ a: '4', e: '3', i: '1', o: '0' })[x]),
+    mixcase: s => [...s].map((x, k) => k % 2 ? x.toLocaleUpperCase('tr') : x).join(''),
+    caps: s => s.toLocaleUpperCase('tr'),
+    xx: s => `xX_${s}_Xx`
+  };
+  function extraNick(i, style, n, age, city, plate, job) {
+    const root = hp(i, 51, D.roots[style]), c = lowerTr(city), t = D.jobTag[job];
+    return hp(i, 52, [`${n}${D.year - age}`, `${withLi(c)}.${n}`, `${n}_${plate}`, t ? `${t}.${n}` : `${n}.${c}`, `${root}_${n}`, root, `${n}.${root}`]);
+  }
+  function decorate(i, style, s, isReal) {
+    const d = D.styles[style], fx = isReal && mix(i, 56) % 2 ? 'none' : hw(i, 53, d.fx);
+    if (fx !== 'none') { s = lowerTr(s); s = FONTS[fx] ? font(s, FONTS[fx]) : FX[fx](s); }
+    return mix(i, 54) % 100 < d.frame ? hp(i, 55, d.frames).replace('$', s) : s;
+  }
   const keys = Object.keys(P.traits);
   const styles = [...shuffle(Array.from({ length: P.base }, (_, i) => keys[i % 3])),
     ...Array.from({ length: P.count - P.base }, (_, i) => [mix(i, 40), keys[i % 3]]).sort((a, b) => a[0] - b[0]).map(x => x[1])];
@@ -137,12 +196,14 @@ window.makeCharacters = function (seed) {
     if (rnd() < P.nickChance) {
       const b = pick(P.nicks[style]), n = lowerTr(real);
       name = pick([b, `${b}_${age}`, `${b}.${n}`, `${n}_${b}`, `${b}_${plate}`, `${n}.${b}${int(1, 99)}`]);
-    }
+    } else if (mix(i, 50) % 100 < D.extraChance) name = extraNick(i, style, lowerTr(real), age, city, plate, job.j);
+    const nick = name;
+    name = decorate(i, style, name, name === real);
     const len = int(7, 8), start = job.night ? int(5, 9) : pick([22, 23, 0, 0, 1, 1, 2, 3]);
     const likes = some(P.likes[style]);
     const t = str => str.replace('{job}', job.j).replace('{city}', city);
     const o = {
-      id: tag + i, name, real, age, city, job: job.j, style,
+      id: tag + i, name, nick, real, age, city, job: job.j, style,
       traits: shuffle(P.traits[style]).slice(0, 3), hobbies: job.h,
       height: int(155, 180), boob: pick(P.boob), butt: pick(P.butt), sleep: [start, (start + len) % 24],
       bio: t(draw('bio' + style, P.bios[style])), likes, dislikes: some(P.dislikes[style], likes),

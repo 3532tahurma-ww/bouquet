@@ -13,6 +13,8 @@
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const byId = id => CHARACTERS.find(c => c.id === id);
   const lower = s => s.toLocaleLowerCase('tr').trim();
+  // Kural eşleşmesi için: uzatılmış harfleri ikiye indirir ("aşkımmmm" → "aşkımm"), boşlukları sadeleştirir
+  const norm = s => lower(s).replace(/([a-zçğıöşü])\1{2,}/g, '$1$1').replace(/\s+/g, ' ');
   const cap = s => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
   const hash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
@@ -40,11 +42,12 @@
     chats: {}, aff: {}, stats: {}, unread: {}, mood: {}, mem: {}, asked: {}, pending: {}, offer: {},
     tempo: {}, day: {}, quiet: {}, wish: {}, sulk: {}, phSeen: {}, phCredit: {}, pingN: 0,
     ikna: {}, cheats: {}, preg: {}, devirg: {}, invite: {}, lastTp: {}, talk: {},
-    pinned: [], likes: {}, gifts: {}, rel: {}, decay: {}, nextPing: 0, ageOk: false
+    pinned: [], likes: {}, gifts: {}, rel: {}, decay: {}, nextPing: 0, ageOk: false, calls: [], follows: {},
+    visits: [], nextVisit: 0, season: {}, roomPass: {}, frame: null
   });
   // Karakterlere bağlı veriler (karakterler yeniden üretilince silinir)
   const PER_CHAR = ['chats', 'aff', 'stats', 'unread', 'mood', 'mem', 'asked', 'pending', 'offer', 'tempo', 'day', 'quiet', 'wish', 'sulk', 'phSeen', 'phCredit', 'likes', 'gifts', 'spentBy', 'rel', 'decay',
-    'ikna', 'cheats', 'preg', 'devirg', 'invite', 'lastTp', 'talk'];
+    'ikna', 'cheats', 'preg', 'devirg', 'invite', 'lastTp', 'talk', 'follows'];
   let state;
   try { state = Object.assign(defaults(), (KEY && JSON.parse(localStorage.getItem(KEY))) || {}); }
   catch (e) { state = defaults(); }
@@ -73,7 +76,7 @@
     W().history.unshift({ t: Date.now(), amount, reason, ...(kind ? { kind } : {}), ...(id ? { id } : {}) });
     W().history.length = Math.min(W().history.length, 200);
   }
-  const SPEND_LABEL = { msg: 'Mesaj', gift: 'Hediye', rel: 'Yakınlık', voice: 'Sesli arama', video: 'Görüntülü arama' };
+  const SPEND_LABEL = { msg: 'Mesaj', gift: 'Hediye', rel: 'Yakınlık', voice: 'Sesli arama', video: 'Görüntülü arama', room: 'Oda girişi' };
   function spend(c, n, kind, item) {
     if (state.coins < n) return false;
     state.coins -= n;
@@ -82,6 +85,7 @@
     if (state.lab.log.length > 5000) state.lab.log.splice(0, state.lab.log.length - 5000);
     const g = kind === 'gift' ? giftOf(item) : kind === 'rel' && RELATIONS[item] ? { ...RELATIONS[item].gift, name: RELATIONS[item].tag } : null;
     coinLog(-n, `${c.name} · ${SPEND_LABEL[kind] || kind}${g ? ` ${g.emoji} ${g.name}` : ''}`, kind, c.id);
+    if (g && g.season) state.season[g.season] = (state.season[g.season] || 0) + n;
     showCoins();
     return true;
   }
@@ -263,11 +267,17 @@
   function fill(str, c, extra = {}) {
     const map = {
       mi: extra.act ? qMi(extra.act) : 'mı',
-      name: c.real || c.name, nick: c.name, age: c.age, city: c.city, cityda: cityLoc(c.city), job: c.job,
-      traits: c.traits.join(', '), hobbies: c.hobbies, height: c.height, boob: c.boob, butt: c.butt,
+      name: c.real || c.name, nick: c.nick || c.name, age: c.age, city: c.city, cityda: cityLoc(c.city), job: c.job,
+      traits: c.traits.join(', '), hobbies: c.hobbies, height: c.height, boob: c.boob, butt: c.butt, cm: mem(c).cm || '',
       user: mem(c).name || state.user.name, ...extra
     };
     return str.replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m));
+  }
+  // Son kelimenin son ünlüsünü uzatır (Horny son ünsüzü de: "misiiiinn")
+  function stretch(c, s) {
+    const n = STRETCH[c.style];
+    if (!n) return s;
+    return s.replace(/([aeıioöuü])([bcçdfgğhjklmnprsştvyz]*)(?=[^a-zçğıöşü]*$)/i, (m, v, k) => v.repeat(n) + (k && c.style === 'horny' ? k + k.slice(-1) : k));
   }
   const lines = (src, c) => (Array.isArray(src) ? src : src[c.style] || Object.values(src)[0]);
   // Sevgi sözcüğü (PETS): sonuna ("…gidelim aşkım?") ya da başına ("Canım, …") eklenir
@@ -279,11 +289,22 @@
     if (raw[0] !== '{' && Math.random() < .35) return cap(p) + ', ' + body.charAt(0).toLocaleLowerCase('tr') + body.slice(1) + tail;
     return body + ' ' + p + tail;
   }
-  const her = (c, src, x) => { const raw = pick(lines(src, c)); return { from: 'her', text: pet(c, raw, fill(raw, c, x)) }; };
+  // Tekrar önleme: karakterin son RECENT_MAX cümlesi, başka seçenek varsa yeniden seçilmez
+  const recent = {}, RECENT_MAX = 12;
+  function pickFresh(c, arr) {
+    const r = recent[c.id] || (recent[c.id] = []);
+    const fresh = arr.filter(x => !r.includes(x));
+    const raw = pick(fresh.length ? fresh : arr);
+    r.push(raw);
+    if (r.length > RECENT_MAX) r.shift();
+    return raw;
+  }
+  const her = (c, src, x) => { const raw = pickFresh(c, lines(src, c)); return { from: 'her', text: pet(c, raw, fill(raw, c, x)) }; };
 
   // ---------- Hafıza ----------
   const CITIES = ['istanbul', 'ankara', 'izmir', 'bursa', 'antalya', 'adana', 'konya', 'gaziantep', 'şanlıurfa', 'kocaeli', 'mersin', 'diyarbakır', 'kayseri', 'eskişehir', 'samsun', 'denizli', 'sakarya', 'trabzon', 'malatya', 'erzurum', 'van', 'muğla', 'tekirdağ', 'manisa', 'aydın', 'balıkesir', 'hatay', 'rize', 'edirne', 'bodrum'];
 
+  const KALIN = { kalin: 'kalın', orta: 'orta kalınlıkta', ince: 'ince' };
   // Kullanıcının söylediklerinden bilgi çıkarır; [anahtar, değer] döner
   function learn(c, t) {
     const m = mem(c);
@@ -311,6 +332,15 @@
       m.job = r[1] || r[2];
       return ['job', m.job];
     }
+    // Pipi ölçüsü: "20 cm", "pipim kalın" (boy cümlesi değilse)
+    if (!/boy/.test(t) && (r = t.match(/(^|[^\d])(\d{1,2}) ?(cm|santim|santi)/)) && +r[2] >= 5) {
+      m.cm = +r[2];
+      return ['cm', m.cm];
+    }
+    if ((r = t.match(/(pipim|aletim|penisim|yarağım|sikim|kamışım)\S*( \S+){0,3} (çok kalın|kalın|orta|ince)/))) {
+      m.kalin = r[3] === 'ince' ? 'ince' : r[3] === 'orta' ? 'orta' : 'kalin';
+      return ['kalin', KALIN[m.kalin]];
+    }
     if ((r = t.match(/([a-zçğıöşü]+) (severim|seviyorum)/)) && !['seni', 'sizi', 'onu', 'bunu', 'çok'].includes(r[1])) {
       m.likes = [...new Set([...(m.likes || []), r[1]])].slice(-5);
       return ['like', r[1]];
@@ -325,6 +355,7 @@
     if (m.city) p.push(`${cityLoc(m.city)} yaşıyorsun`);
     if (m.job) p.push(`${m.job} olarak çalışıyorsun`);
     if (m.likes && m.likes.length) p.push(`${m.likes.join(', ')} seviyorsun`);
+    if (m.cm || m.kalin) p.push(`pipin ${[m.cm && m.cm + ' cm', m.kalin && KALIN[m.kalin]].filter(Boolean).join(' ve ')} 😏`);
     return p.length ? 'Tabii hatırlıyorum: ' + p.join(', ') + ' 😊' : pick(RECALL_EMPTY);
   }
 
@@ -350,13 +381,20 @@
   // ---------- Hediye isteği ve küsme (WANT, GIFT_WISH: js/data/lines.js) ----------
   const want = c => WANT[c.want] ? c.want : 'istekli';
   const giftOf = id => GIFTS.find(g => g.id === id);
+  // Sezon etkinliği (SEASONS: js/data/social.js): bugün süren etkinlik ya da null
+  function seasonNow(d = new Date()) {
+    const md = (d.getMonth() + 1) * 100 + d.getDate();
+    return SEASONS.find(s => { const a = s.from[0] * 100 + s.from[1], b = s.to[0] * 100 + s.to[1]; return a <= b ? md >= a && md <= b : md >= a || md <= b; }) || null;
+  }
+  const giftOn = g => !g.season || (seasonNow() || {}).id === g.season;
+  const shopGifts = () => GIFTS.filter(giftOn);
   // İstekli: çoğunlukla orta (GIFT_MID – GIFT_BIG), bazen yüksek; Çok istekli: yüksek (GIFT_BIG – GIFT_WISH_MAX).
   // photo: fotoğraf isteğinin metni (hediye gelince o fotoğrafı atar)
   function makeWish(c, photo) {
     const W = WANT[want(c)];
     const high = want(c) === 'cok' || (!photo && Math.random() < (W.high || 0));
-    const list = GIFTS.filter(g => (high ? g.cost >= GIFT_BIG && g.cost <= GIFT_WISH_MAX : g.cost >= GIFT_MID && g.cost < GIFT_BIG));
-    const g = pick(list.length ? list : GIFTS);
+    const list = shopGifts().filter(g => (high ? g.cost >= GIFT_BIG && g.cost <= GIFT_WISH_MAX : g.cost >= GIFT_MID && g.cost < GIFT_BIG));
+    const g = pick(list.length ? list : shopGifts());
     state.wish[c.id] = { g: g.id, n: W.turns || 3, fresh: true, ...(photo ? { photo } : {}) };
     return her(c, photo ? GIFT_WISH.photoAsk : want(c) === 'cok' ? GIFT_WISH.askBig : GIFT_WISH.ask, { gift: `${g.emoji} ${g.name}` });
   }
@@ -472,6 +510,15 @@
     return { out: o ? [o] : [her(c, [T[s.k][0]].filter(x => typeof x === 'string'))], ev: !!o };
   }
 
+  // Yedek mesaj: arada bir senin hakkında öğrendiği bir bilgiye döner (konu zincirinden önce)
+  function memTalk(c) {
+    const m = mem(c), ks = Object.keys(MEM_TALK).filter(k => (k === 'like' ? (m.likes || []).length : m[k]));
+    if (!ks.length || Math.random() >= MEM_TALK_CHANCE) return null;
+    const k = pick(ks);
+    lastSrc = 'hafıza: konu ' + k;
+    return [her(c, MEM_TALK[k], { x: k === 'like' ? pick(m.likes) : m[k] })];
+  }
+
   // Karakterin giriş mesajında sorduğu (kaç cm, seks sever misin…) sorulara verdiğin cevap
   function answerAsk(c, t, key) {
     const R = ASK_REPLY[key], yes = ASK_REPLY.yesRe.test(t), no = ASK_REPLY.noRe.test(t);
@@ -484,6 +531,21 @@
         return withOffer(c, [her(c, +r[1] >= 18 ? R.big : R.small)], OFFER.ask, c.style === 'horny' ? .6 : .2);
       }
       if (no || t.split(/\s+/).length <= 3) { lastSrc = 'giriş sorusu: cm (söylemedi)'; return [her(c, R.none)]; }
+      return null;
+    }
+    // Kalınlık: kelime ya da sayı (≤ 7 çap, üstü çevre)
+    if (key === 'kalin') {
+      let k = R.ortaRe.test(t) ? 'orta' : R.inceRe.test(t) ? 'ince' : R.kalinRe.test(t) ? 'kalin' : null;
+      if (!k && (r = t.match(/(\d{1,2}(?:[.,]\d)?)/))) {
+        const n = parseFloat(r[1].replace(',', '.'));
+        k = n <= 7 ? (n >= 5 ? 'kalin' : n >= 3.5 ? 'orta' : 'ince') : (n >= 15 ? 'kalin' : n >= 11 ? 'orta' : 'ince');
+      }
+      if (k) {
+        mem(c).kalin = k;
+        lastSrc = 'soru: kalınlık = ' + k;
+        return withOffer(c, [her(c, R[k])], OFFER.ask, c.style === 'horny' ? .6 : .2);
+      }
+      if (no || t.split(/\s+/).length <= 3) { lastSrc = 'soru: kalınlık (söylemedi)'; return [her(c, R.none)]; }
       return null;
     }
     if (key === 'poz' || key === 'fantezi') {
@@ -512,13 +574,221 @@
   }
 
   const isQ = s => /\?[^\s?]*\s*[^\s?]*$/u.test(s);
+
+  // ---------- Cevap kuralları ----------
+  // Sırayla denenir. when'i olan kural koşulu tutunca zinciri bitirir (sonucu boş olsa bile);
+  // when'i olmayan kuralın run'ı boş dönerse sıradakine geçilir. x: respond() bağlamı; lastSrc'yi kurallar yazar.
+  function runRules(rules, x) {
+    for (const r of rules) {
+      if (r.when && !r.when(x)) continue;
+      const out = r.run(x);
+      if (out || r.when) return out;
+    }
+    return null;
+  }
+  // doc(h): kuralın "Tüm cevaplar" kitabındaki girdileri (books.js buildRules okur); h: { TONES, kw, anyRe, natC }
+  // Girdi: { cat, icon, name, trig, cond(c), effect, groups: [[etiket, kaynak]], ex, book }
+  const qDoc = (q, i) => ({
+    cat: 'soru', sub: q.cat, icon: Q_CATS[q.cat][0], name: `${i + 1}. ${q.name}`, trig: q.re, ex: q.ex,
+    cond: () => `${i + 1}. sırada; öncekiler tutmadıysa`, effect: q.aff ? `yakınlık ${q.aff > 0 ? '+' : ''}${q.aff}, duygu ${(q.aff / 25).toFixed(2)}` : '—',
+    groups: [['Cevap', q.a]], book: ['soru', Object.keys(Q_CATS).indexOf(q.cat) + 1]
+  });
+  const qDocs = kalip => QUESTIONS.map((q, i) => [q, i]).filter(([q]) => !q.kalip === !kalip).map(([q, i]) => qDoc(q, i));
+  const REPLY_RULES = [
+    {
+      id: 'stop', when: x => x.stop, run: x => { state.tempo[x.c.id] = null; x.tk = true; lastSrc = 'süreç: durdun · ' + x.tpEv.id; return [her(x.c, NARR.stopped)]; },
+      doc: () => [{ cat: 'olay', icon: '✋', name: 'Süreç: dur', trig: NARR.stopRe, ex: 'dur biraz', cond: () => 'sahne sürerken', effect: 'sahne biter', groups: [['Cevap', NARR.stopped]], book: ['olay', EVENTS.length + 4] }]
+    },
+    {
+      id: 'tempo', run: x => { const o = x.tp && tempoTurn(x.c, x.tp, x.t); if (o) x.tk = true; return o; },
+      doc: h => {
+        const RS = CP.tekrar.rest, TB = ['olay', EVENTS.length + 2];
+        return [
+          { cat: 'olay', icon: '🥱', name: 'Yoruldu: sarılma teklifi', ex: CP.tekrar.ex, cond: () => 'içindeyken tekrar; enerji bitti ya da tur sınırı doldu', effect: 'bir mesaj sarılma teklifi bekler', groups: [['Yoruldu', CP.tekrar.tired], ['Tur sınırı', CP.tekrar.stop]], book: TB },
+          { cat: 'olay', icon: '🫂', name: 'Yoruldu: sarılma', trig: RS.hugRe, ex: 'olur', cond: () => 'sarılma teklifine “olur / evet” ya da sarılma kelimesi', effect: 'sahne biter · yakınlık +3, duygu +0,15, enerji +10', groups: [['🎬 Sahne', RS.hugScene], ['Cevap', RS.hugA]], book: TB },
+          { cat: 'olay', icon: '🙏', name: 'Yoruldu: ikna', trig: RS.persuadeRe, ex: 'hadi bir tur daha', cond: () => 'sarılma teklifine ikna sözü · ' + h.TONES.map(t => `${STYLES[t]} %${Math.round(RS.chance[t] * 100)}`).join(', ') + ` · her red −%${Math.round(RS.drop * 100)}`, effect: `olursa enerji +${RS.energy}, bir tur daha · olmazsa yakınlık −1, teklif açık kalır`, groups: [['İkna oldu', RS.yes], ['Olmadı', RS.no]], book: TB }
+        ];
+      }
+    },
+    {
+      id: 'narr', run: x => { const o = narrTurn(x.c, x.t, x.tp, x.inv); if (o) x.tk = true; return o; },
+      doc: h => {
+        const NB = ['olay', EVENTS.length + 4];
+        return [
+          ...EVENTS.map((ev, i) => ({
+            cat: 'olay', icon: ev.emoji, name: ev.label + ' (anlatım)', trig: NARR.cues[ev.id] ? h.anyRe(NARR.cues[ev.id]) : undefined, ex: ev.act, book: ['olay', i + 1],
+            cond: c => (c ? `${c.name}: ${c.likes.includes(ev.id) ? 'sever' : c.dislikes.includes(ev.id) ? 'sevmez (isteksiz kabul)' : 'nötr'} · ` : '') + 'sadece anlatımla başlar · yakınlık şartı yok · davetsizse gergin/yorgunken red',
+            effect: 'yakınlık +3 (sevdiği +6), duygu +0,2, enerji −20; sahne anlattıkça sürer',
+            groups: [['🙈 Sormadan', NARR.start], ['😈 Davet ettiği', NARR.go], ['😕 Sevmediği', REACT.hate], ['🎬 Sahne', ev.scene], ['✍️ Anlatıma', NARR.react[ev.id] || NARR.react[NARR.group[ev.id]] || []]]
+          })),
+          ...Object.entries(NARR.react).map(([g, src]) => ({
+            cat: 'olay', icon: '✍️', name: 'Anlatım: ' + ((EVENTS.find(e => e.id === g) || {}).label || Object.entries(NARR.group).filter(([id, x]) => x === g && !NARR.react[id]).map(([id]) => (EVENTS.find(e => e.id === id) || {}).label).join(', ')),
+            trig: NARR.cues[g] ? h.anyRe(NARR.cues[g]) : NARR.pen, cond: () => 'olay sürerken metin bu olaya uyarsa (başka olaya uyarsa o olay başlar)', effect: 'olay sürer · haz +14 (sert +20, yavaş +8) · içine girilen olaylarda acı', groups: [['Tepki', src], ['Sormadan başlayınca', NARR.start]], book: NB
+          })),
+          { cat: 'olay', icon: '💦', name: 'Boşalmak üzereyim', trig: NARR.nearRe, ex: 'boşalmak üzereyim', cond: c => c ? `${c.name}: ${NATURE.cum[c.cum].label}${c.preg === 'korunuyor' ? ', korunuyor' : ''}` : 'olay sürerken', effect: 'acı yüksekse “bitir”; o gelmediyse bir kez “dayan” olabilir; yoksa tercihine göre yer söyler', groups: [['Dayan', NARR.hold], ['Acı yüksek', NARR.painGo], ['Fark etmez', NARR.anywhere], ...Object.entries(NATURE.cumLines.ask).map(([k, s]) => ['Yer: ' + k, s])], book: NB },
+          { cat: 'olay', icon: '💧', name: 'Boşaldım', trig: NARR.doneRe, ex: 'boşaldım', cond: () => 'olay sürerken; yer metinden, yoksa istediği yer', effect: 'içine → Creampie bitirişi · ağzına / üstüne → bitiriş sahnesi, tempo biter', groups: [['İstediği yer', NARR.pleased], ['Başka yer', NARR.other], ['İçine isterdi', NATURE.cumLines.wantedIn], ['🎬 Ağzına', NARR.outScene.agiz], ['🎬 Üstüne', NARR.outScene.ust]], book: NB }
+        ];
+      }
+    },
+    {
+      id: 'offerYes', when: x => x.offered && OFFER.yesRe.test(x.t), run: x => { const o = invite(x.c, x.offered, true); lastSrc = 'teklif: evet → ' + lastSrc; return o; },
+      doc: () => [{ cat: 'mesaj', icon: '🎯', name: 'Teklif', cond: () => 'sevmediği değil ve eşiği yakınlığa uygun bir olay; hitap, olumlu söz, “evet” cevabı ya da (Horny) olay sonrası', effect: '“evet” → olay başlar, “hayır” → vazgeçer', groups: [['Teklif', OFFER.ask], ['Horny tekrar', OFFER.again], ['Hayır deyince', OFFER.no]], ex: 'evet', book: ['mesaj', 4] }]
+    },
+    { id: 'offerNo', when: x => x.offered && OFFER.noRe.test(x.t), run: x => { lastSrc = 'teklif: hayır'; return [her(x.c, OFFER.no)]; } },
+    {
+      id: 'kalip', when: x => !x.ev && (x.kq = QUESTIONS.find(q => q.kalip && q.re.test(x.t))),
+      run: x => {
+        const { c, kq } = x;
+        if (kq.aff) { addAff(c, kq.aff); moodShift(c, kq.aff / 25); }
+        lastSrc = 'kalıp: ' + kq.name;
+        // Bekleyen sorusu cevaplanmadı: sonraki mesaj hâlâ ona cevap sayılır
+        if (x.askedKey) { state.asked[c.id] = x.askedKey; lastSrc += ' · soru bekliyor: ' + x.askedKey; }
+        return [her(c, kq.a)];
+      },
+      doc: () => qDocs(true)
+    },
+    { id: 'gorYes', when: x => x.askedKey === 'gor' && OFFER.yesRe.test(x.t), run: x => { const o = photoRequest(x.c, lower(x.lastHer ? x.lastHer.text : '')); lastSrc = 'göstereyim mi: evet · ' + lastSrc; return o; } },
+    { id: 'gorNo', when: x => x.askedKey === 'gor' && OFFER.noRe.test(x.t), run: x => { lastSrc = 'göstereyim mi: hayır'; return [her(x.c, OFFER.no)]; } },
+    {
+      id: 'nature', run: x => natureTurn(x.c, x.t),
+      doc: h => {
+        const N = NATURE, Q = N.q;
+        return [
+          { cat: 'doga', icon: '🤰', name: 'Korunuyor musun / hamile misin', trig: Q.pregRe, ex: 'korunuyor musun?', cond: c => h.natC(c) || 'hamilelik tavrına göre', effect: '—', groups: [...Object.entries(N.pregLines.answer).map(([k, s]) => [k, s]), ['Hamileyse', N.pregLines.yes]], book: ['doga', 3] },
+          { cat: 'doga', icon: '🙏', name: 'İkna (hamile kal, korunmayı bırak)', trig: N.ikna.re, ex: 'hamile kalmanı istiyorum', cond: c => h.natC(c) || 'korunan karakter ikna edilebilir', effect: `%${Math.round(N.preg.korunuyor.ikna * 100)} + yakınlık/250 + deneme × %8 (Horny +%10) · olunca yakınlık +2, kalıcı`, groups: [['İkna oldu', N.ikna.yes], ['Henüz değil', N.ikna.no], ['Zaten istiyor', N.ikna.already], ['Umursamaz', N.ikna.careless], ['Zaten ikna', N.ikna.done]], book: ['doga', 3] },
+          { cat: 'doga', icon: '💦', name: 'Nereye boşalayım', trig: Q.cumRe, ex: 'nereye boşalayım?', cond: c => h.natC(c) || 'boşalma tercihine göre', effect: '—', groups: Object.entries(Q.cum), book: ['doga', 2] },
+          { cat: 'doga', icon: '🎓', name: 'Benden önce kaç kişiyle', trig: Q.beforeRe, ex: 'benden önce kaç kişiyle oldun?', cond: c => h.natC(c) || 'tecrübeye göre; yalancı küçültür', effect: '—', groups: N.expOrder.map(k => [N.exp[k].label, Q.before[k]]), book: ['doga', 1] },
+          { cat: 'doga', icon: '💔', name: 'Başkasıyla yattın mı', trig: Q.cheatRe, ex: 'başkasıyla yattın mı?', cond: c => h.natC(c) || 'aldattıysa dürüstlüğüne göre', effect: 'itirafta yakınlık −2', groups: [['İtiraf', Q.cheat.confess], ['Yalan', Q.cheat.lie], ['Aldatmadı', Q.cheat.none]], book: ['doga', 4] },
+          { cat: 'doga', icon: '🕵️', name: 'Ben yokken ne yaptın', trig: Q.absentRe, ex: 'ben yokken ne yaptın?', cond: c => h.natC(c) || 'söylemediği aldatma varsa', effect: '—', groups: [['İtiraf', Q.absent.confess], ['Örtbas', Q.absent.cover], ['Aldatmadıysa', Q.absent.normal]], book: ['doga', 4] }
+        ];
+      }
+    },
+    {
+      id: 'photo', when: x => x.phReq, run: x => photoRequest(x.c, x.t),
+      doc: () => [{ cat: 'hediye', icon: '📷', name: 'Fotoğraf isteği', trig: /(foto|resim|resm|selfie|nude|göster|bana at|at bana|yolla|gönder)/, ex: 'göğüslerini göster', cond: () => 'foto / resim / selfie ya da tür kelimesi + göster / at / yolla; seviye yakınlık ve kişiliğe göre', effect: 'anlatımlı fotoğraf · yakınlık +1', groups: [['Gönderir', PHOTO_TXT.lead.ask], ['Daha hafifini atar', PHOTO_TXT.lead.soft]], book: ['hediye', 3] }]
+    },
+    { id: 'photoFeedback', run: x => x.askedKey === 'foto' && !x.ev && !x.learned && photoFeedback(x.c, x.t) },
+    {
+      id: 'tempoKind', when: x => x.tp && !x.ev && (x.tk = TEMPO.kinds.find(k => k.re.test(x.t))), run: x => runTempo(x.c, x.tp, x.tk),
+      doc: () => TEMPO.kinds.map(k => ({ cat: 'olay', icon: k.emoji, name: 'Tempo: ' + k.label, trig: k.re, ex: k.ex, cond: () => 'sahne sürerken, başka olay kelimesi yoksa', effect: `aynı olay sürer, sahne kutusu yok · yakınlık +1 (${STYLES[k.fav]} +2), enerji −5`, groups: [['Cevap (%50)', k.a], ['Kısa cümle (%50)', NARR.short]], book: ['olay', EVENTS.length + 2] }))
+    },
+    {
+      id: 'answerAsk', run: x => ASK_REPLY[x.askedKey] && answerAsk(x.c, x.t, x.askedKey),
+      doc: h => [
+        { cat: 'mesaj', icon: '❔', name: 'Onun sorusuna cevabın', cond: () => 'giriş mesajında cm / seks / poz / yalnız / kahve sorduysa', effect: 'evet sonrası teklif edebilir', groups: [['cm ≥ 18', ASK_REPLY.cm.big], ['cm < 18', ASK_REPLY.cm.small], ['cm söylemedi', ASK_REPLY.cm.none], ['seks: evet', ASK_REPLY.seks.yes], ['seks: hayır', ASK_REPLY.seks.no], ['poz: olay', ASK_REPLY.poz.ev], ['poz: başka', ASK_REPLY.poz.none], ['yalnız: evet', ASK_REPLY.yalniz.yes], ['yalnız: hayır', ASK_REPLY.yalniz.no],
+          ['kalınlık: kalın', ASK_REPLY.kalin.kalin], ['kalınlık: orta', ASK_REPLY.kalin.orta], ['kalınlık: ince', ASK_REPLY.kalin.ince], ['kalınlık: söylemedi', ASK_REPLY.kalin.none]], book: ['mesaj', 2] },
+        { cat: 'mesaj', icon: '❔', name: 'Giriş sorusu: fantezi', cond: () => 'giriş mesajında fantezini sorduysa', effect: 'olay kelimesi varsa onu teklif eder', groups: [['Olay söyledin', ASK_REPLY.fantezi.ev], ['Başka bir şey', ASK_REPLY.fantezi.none]], book: ['mesaj', 2] },
+        ...Object.entries(ASK_REPLY).filter(([, Q]) => Q && (Q.rules || Q.any)).map(([k, Q]) => ({
+          cat: 'mesaj', icon: '❔', name: 'Giriş sorusu: ' + k, trig: Q.rules && Q.rules[0].re,
+          cond: () => `giriş mesajında “${(Object.values(OPENERS).flat().find(o => o.ask === k) || {}).t || k}” dediyse, sıradaki mesajın`,
+          effect: [Q.aff && `yakınlık +${Q.aff}`, Q.offer && 'teklif: ' + Object.entries(Q.offer).map(([t, v]) => `${STYLES[t]} %${Math.round(v * 100)}`).join(', ')].filter(Boolean).join(' · ') || '—',
+          groups: [...(Q.rules || []).map(r => [h.kw(r.re).slice(0, 4).join(', '), r.a]), [Q.rules ? 'Başka bir cevap' : 'Herhangi bir cevap', Q.any]], book: ['mesaj', 2]
+        }))
+      ]
+    },
+    {
+      id: 'event', when: x => x.ev, run: x => invite(x.c, x.ev),
+      doc: () => [
+        ...EVENTS.map((ev, i) => ({
+          cat: 'olay', icon: '💬', name: ev.label + (NARR.self[ev.id] ? ' isteği (o başlatır)' : ' isteği (davet)'), trig: ev.re, ex: ev.say, book: ['olay', i + 1],
+          cond: () => 'açık istek ya da onun teklifine “evet”; gergin/yorgunsa red',
+          effect: NARR.self[ev.id] ? 'kendisi anlatıp başlatır · sahne anlattıkça sürer' : `olay başlamaz · yakınlık +1 · ${NARR.inviteTurns} mesaj davet`,
+          groups: NARR.self[ev.id] ? [['✍️ Onun anlatımı', NARR.self[ev.id]], ['😕 Sevmediği', REACT.hate], ['🎬 Sahne', ev.scene]] : [['✅ Kabul', REACT.accept], ['💕 Sevdiği', REACT.love], ['😕 Sevmediği', REACT.hate], ['👉 Davet', NARR.lead]]
+        })),
+        { cat: 'olay', icon: '😠', name: 'Olay reddi (ruh hali)', cond: () => 'karakter gergin ya da yorgunsa', effect: '—', groups: [['Gergin', MOOD_LINES.evNeg], ['Yorgun', MOOD_LINES.evLow]], book: ['olay', EVENTS.length + 1] }
+      ]
+    },
+    {
+      id: 'hitap', when: x => HITAP.re.test(x.t),
+      run: x => { lastSrc = 'hitap'; return withOffer(x.c, [her(x.c, HITAP.a, { w: cap(x.text.trim().replace(/[\s!.?]+$/, '')) })], OFFER.ask, HITAP.offer[x.c.style] || 0); },
+      doc: h => [{ cat: 'mesaj', icon: '💕', name: 'Hitap (aşkımmm, canım…)', trig: HITAP.re, ex: 'aşkımmm', cond: () => 'mesaj sadece bir hitapsa', effect: 'ardından teklif: ' + h.TONES.map(t => `${STYLES[t]} %${Math.round(HITAP.offer[t] * 100)}`).join(', '), groups: [['Karşılık', HITAP.a]], book: ['mesaj', 3] }]
+    },
+    {
+      id: 'recall', when: x => /(hatırlıyor musun|hakkımda ne biliyorsun|beni tanıyor musun)/.test(x.t), run: x => { lastSrc = 'hafıza: hatırla'; return [{ from: 'her', text: recall(x.c) }]; },
+      doc: () => [{ cat: 'hafiza', icon: '🔁', name: 'Hatırla', trig: /(hatırlıyor musun|hakkımda ne biliyorsun|beni tanıyor musun)/, ex: 'beni hatırlıyor musun', cond: () => '—', effect: 'bildiklerini sayar', groups: [['Hiçbir şey bilmiyorsa', RECALL_EMPTY]], book: ['hafiza', 2] }]
+    },
+    {
+      id: 'learned', when: x => x.learned && !x.t.includes('?'), run: x => { lastSrc = 'hafıza: öğrendi ' + x.learned[0]; return [her(x.c, ACK[x.learned[0]], { x: x.learned[1] })]; },
+      doc: () => Object.entries(ACK).map(([k, a]) => ({ cat: 'hafiza', icon: '🧠', name: 'Öğrenince: ' + k, cond: () => 'bilgi öğrendi ve mesajda “?” yok', effect: 'yakınlık +2', groups: [['Cevap', a]], ex: { name: 'adım Can', city: 'İzmirliyim', age: '25 yaşındayım', job: 'mühendis olarak çalışıyorum', like: 'kahve severim', cm: 'pipim 21 cm', kalin: 'pipim çok kalın' }[k], book: ['hafiza', 0] }))
+    },
+    {
+      id: 'question',
+      run: x => {
+        const { c, t, learned } = x, q = QUESTIONS.find(q => q.re.test(t));
+        if (!q) return null;
+        if (q.aff) { addAff(c, q.aff); moodShift(c, q.aff / 25); }
+        const favs = q.fav && EVENTS.filter(e => c.likes.includes(e.id));
+        const fv = q.fav && pick(favs.length ? favs : EVENTS.filter(e => !e.soft && !c.dislikes.includes(e.id)));
+        const out = [her(c, q.a, fv ? { act: fv.label } : undefined)];
+        lastSrc = 'soru: ' + (q.name || q.re.source.slice(0, 40)) + (fv ? ' · ' + fv.id : '');
+        // Aynı mesajda kendinden de bahsettiyse önce onu not eder
+        if (learned) { out.unshift(her(c, ACK[learned[0]], { x: learned[1] })); lastSrc += ' · öğrendi ' + learned[0]; }
+        // Horny her fırsatta ister; romantik sevgi sözlerinden sonra bazen
+        const qe = q.offerEv && (q.offerEv.find(([re]) => re.test(t)) || [])[1];
+        if (qe && !c.dislikes.includes(qe) && Math.random() < (q.offerChance[c.style] || 0)) {
+          const ev = EVENTS.find(e => e.id === qe);
+          state.offer[c.id] = qe;
+          out.push(her(c, OFFER.ask, { act: ev.label }));
+          lastSrc += ' · teklif: ' + qe;
+        }
+        else if (q.aff > 0) withOffer(c, out, OFFER.ask, c.style === 'horny' ? .45 : c.style === 'romantik' && q.cat === 'romantik' ? .3 : 0);
+        return out;
+      },
+      doc: () => qDocs(false)
+    },
+    // Sahne sürerken anlatıma uymayan mesaj: karakter kendisi devam ettirir
+    {
+      id: 'narrMore', when: x => x.live && (x.curTp = state.tempo[x.c.id]) && evOf(x.curTp),
+      run: x => { x.tk = true; return narrMore(x.c, x.curTp, evOf(x.curTp), x.t, true); },
+      doc: () => [{ cat: 'olay', icon: '🤝', name: 'Süreç: o sürdürür', cond: () => 'sahne sürerken anlatıma uymayan mesaj', effect: `kısa cümleyle sürdürür · haz artar, acı eklenmez · %${NARR.switchChance * 100} pozisyon teklifi, %${NARR.yourTurnChance * 100} “sıra sende”`, groups: [['Kısa cümle', NARR.short], ['Sıra sende', NARR.yourTurn], ['Pozisyon', NARR.switchAsk]], ex: 'çok güzelsin', book: ['olay', EVENTS.length + 4] }]
+    }
+  ];
+  // Hiçbir kural tutmazsa (yakınlık +1 sonrası)
+  const FALLBACK_RULES = [
+    {
+      id: 'mood', when: x => ['neg', 'low'].includes(x.ms = moodState(x.c).key),
+      run: x => {
+        const out = [her(x.c, x.ms === 'neg' ? MOOD_LINES.neg : MOOD_LINES.low)];
+        lastSrc = x.ms === 'neg' ? 'ruh hali: gergin' : 'ruh hali: yorgun';
+        if (x.ms === 'low' && x.c.style === 'horny' && !x.learned) fallbackOffer(x.c, out);
+        return out;
+      },
+      doc: () => [
+        { cat: 'ruh', icon: '😠', name: 'Gerginken sohbet', cond: () => 'duygu < −0,35 ve kural tutmadı', effect: '—', groups: [['Cümleler', MOOD_LINES.neg]], book: ['ruh', 2] },
+        { cat: 'ruh', icon: '🥱', name: 'Yorgunken sohbet', cond: () => 'enerji < 25 ve kural tutmadı', effect: 'yazma 1,6× yavaş', groups: [['Cümleler', MOOD_LINES.low]], book: ['ruh', 2] }
+      ]
+    },
+    { id: 'learned', when: x => x.learned, run: () => [] },
+    // Zincirdeki soruya cevap: zincir kaldığı yerden sürer
+    { id: 'talk', when: x => x.askedKey === 'talk', run: x => smallTalk(x.c).out },
+    // Başka bir sorusuna cevap: konu değiştirmeden karşılık verir
+    {
+      id: 'qaAck', when: x => x.lastHer && isQ(x.lastHer.text),
+      run: x => { const k = OFFER.yesRe.test(x.t) ? 'yes' : OFFER.noRe.test(x.t) ? 'no' : 'any'; lastSrc = 'sorusuna cevap: ' + k; return [her(x.c, QA_ACK[k])]; }
+    },
+    // Tanınmayan soru: konu dışı zincir adımı yerine geçiştirir
+    { id: 'dodge', when: x => isQ(x.t) || /(^|\s)m[ıiuü]\S*$/.test(x.t), run: x => { lastSrc = 'tanınmayan soru'; return [her(x.c, Q_DODGE)]; } },
+    // Hediye isteği zincir adımının yerine geçer; ikisi birden gelmez
+    {
+      id: 'filler', run: x => { const w = []; lastSrc = 'yedek'; fallbackOffer(x.c, w, true); return w.length ? w : memTalk(x.c) || smallTalk(x.c).out; },
+      doc: () => [
+        { cat: 'sohbet', icon: '💭', name: 'Eşleşme yok', cond: () => 'hiçbir kural tutmazsa, sahne yokken', effect: 'yakınlık +1 · konu zincirinin sıradaki cümlesi; son adım olay teklifi', groups: [['Sohbet zincirleri', SMALLTALK_FLAT]], ex: 'bugün hava çok sıcak', book: ['soru', Object.keys(Q_CATS).length + 1] },
+        { cat: 'sohbet', icon: '🧠', name: 'Eşleşme yok: öğrendiğine döner', cond: () => `hiçbir kural tutmazsa, hafızada şehir / meslek / sevdiğin şey varsa, %${MEM_TALK_CHANCE * 100}`, effect: 'konu zincirinin yerine geçer', groups: Object.entries(MEM_TALK).map(([k, src]) => [k, Object.values(src).flat()]), book: ['soru', Object.keys(Q_CATS).length + 1] },
+        { cat: 'hediye', icon: '💝', name: 'Hediye isteği', cond: () => 'eşleşmeyen mesajdan sonra, istekliliğe göre', effect: 'evet → bekler · hayır / gelmezse Çok istekli küser', groups: [['İster', GIFT_WISH.ask], ['Çok istekli ister', GIFT_WISH.askBig], ['Evet', GIFT_WISH.yes], ['Hayır', GIFT_WISH.no], ['Unuttun', GIFT_WISH.forgot], ['Küser', GIFT_WISH.sulk], ['Küsken', GIFT_WISH.sulking], ['Ucuz hediyeyle', GIFT_WISH.stillSulk], ['Barışır', GIFT_WISH.makeup], ['İstediği geldi', GIFT_WISH.got]], book: ['hediye', 2] }
+      ]
+    }
+  ];
+
   function respond(c, text) {
-    const t = lower(text), m = mem(c);
+    const t = norm(text), m = mem(c);
     const askedKey = state.asked[c.id], offerId = state.offer[c.id], tp = state.tempo[c.id];
     const lastHer = chat(c).filter(x => x.from === 'her').pop();
-    const learned = learn(c, t);
+    let learned = learn(c, t);
     state.asked[c.id] = null;
     state.offer[c.id] = null;
+    // Çok cümleli mesaj: her parçadan ayrı bilgi öğrenir ("İzmirliyim, 25 yaşındayım"); sorulan soruya kısa cevap sayılmaz
+    const parts = t.split(/[.!?;,\n]+| ve /).map(s => s.trim()).filter(Boolean);
+    if (parts.length > 1) parts.forEach(p => { const l = learn(c, p); if (l && !learned) learned = l; });
     // Tempo: { ev, n kalan mesaj, pain acı, cp içine boşaldı, round tur, pull "çıkar" istedi, offer kal/tekrar teklifi } (pull ve offer tek mesaj bekler)
     // heat: haz, came: o geldi, held: "dayan" dedi, want: istediği yer, ask: yer söyledi (tek mesaj)
     // Süreç: olay (soft değilse) sen bitirene ya da NARR.idleMin dakika yazmayana kadar sürer
@@ -545,7 +815,6 @@
     const news = tp ? null : (lastSrc = '', natureNews(c, gap));
     if (news) newsSrc = (lastSrc || 'hamile kaldı haberi') + ' · ';
 
-    let out = null, fallback = false, tk, kq;
     const ev = EVENTS.find(e => e.re.test(t));
     const offered = offerId && EVENTS.find(e => e.id === offerId);
     const phReq = (PH_WORD.test(t) || (PH_ASK.test(t) && phKinds(t).length > 0)) && !QUESTIONS.find(q => q.id === 'ov_foto').re.test(t);
@@ -553,81 +822,12 @@
     const inv = state.invite[c.id];
     if (inv && --inv.n <= 0) delete state.invite[c.id];
     const stop = live && NARR.stopRe.test(t) && !NARR.doneRe.test(t);
-    const tpo = tp && !stop && tempoTurn(c, tp, t);
-    if (stop) { state.tempo[c.id] = null; out = [her(c, NARR.stopped)]; lastSrc = 'süreç: durdun · ' + tpEv.id; tk = true; }
-    else if (tpo) { out = tpo; tk = true; }
-    else if ((out = narrTurn(c, t, tp, inv))) tk = true;
-    else if (offered && OFFER.yesRe.test(t)) { out = invite(c, offered, true); lastSrc = 'teklif: evet → ' + lastSrc; }
-    else if (offered && OFFER.noRe.test(t)) { out = [her(c, OFFER.no)]; lastSrc = 'teklif: hayır'; }
-    else if (!ev && (kq = QUESTIONS.find(q => q.kalip && q.re.test(t)))) {
-      if (kq.aff) { addAff(c, kq.aff); moodShift(c, kq.aff / 25); }
-      out = [her(c, kq.a)];
-      lastSrc = 'kalıp: ' + kq.name;
-      // Bekleyen sorusu cevaplanmadı: sonraki mesaj hâlâ ona cevap sayılır
-      if (askedKey) { state.asked[c.id] = askedKey; lastSrc += ' · soru bekliyor: ' + askedKey; }
-    }
-    else if (askedKey === 'gor' && OFFER.yesRe.test(t)) { out = photoRequest(c, lower(lastHer ? lastHer.text : '')); lastSrc = 'göstereyim mi: evet · ' + lastSrc; }
-    else if (askedKey === 'gor' && OFFER.noRe.test(t)) { out = [her(c, OFFER.no)]; lastSrc = 'göstereyim mi: hayır'; }
-    else if ((out = natureTurn(c, t))) { /* lastSrc natureTurn içinde */ }
-    else if (phReq) out = photoRequest(c, t);
-    else if (askedKey === 'foto' && !ev && !learned && (out = photoFeedback(c, t))) { /* lastSrc photoFeedback içinde */ }
-    else if (tp && !ev && (tk = TEMPO.kinds.find(k => k.re.test(t)))) out = runTempo(c, tp, tk);
-    else if (ASK_REPLY[askedKey] && (out = answerAsk(c, t, askedKey))) { /* lastSrc answerAsk içinde */ }
-    else if (ev) out = invite(c, ev);
-    else if (HITAP.re.test(t)) {
-      lastSrc = 'hitap';
-      out = withOffer(c, [her(c, HITAP.a, { w: cap(text.trim().replace(/[\s!.?]+$/, '')) })], OFFER.ask, HITAP.offer[c.style] || 0);
-    }
-    else if (/(hatırlıyor musun|hakkımda ne biliyorsun|beni tanıyor musun)/.test(t)) { out = [{ from: 'her', text: recall(c) }]; lastSrc = 'hafıza: hatırla'; }
-    else if (learned && !t.includes('?')) { out = [her(c, ACK[learned[0]], { x: learned[1] })]; lastSrc = 'hafıza: öğrendi ' + learned[0]; }
-    else {
-      const q = QUESTIONS.find(q => q.re.test(t));
-      if (q) {
-        if (q.aff) { addAff(c, q.aff); moodShift(c, q.aff / 25); }
-        const favs = q.fav && EVENTS.filter(e => c.likes.includes(e.id));
-        const fv = q.fav && pick(favs.length ? favs : EVENTS.filter(e => !e.soft && !c.dislikes.includes(e.id)));
-        out = [her(c, q.a, fv ? { act: fv.label } : undefined)];
-        lastSrc = 'soru: ' + (q.name || q.re.source.slice(0, 40)) + (fv ? ' · ' + fv.id : '');
-        // Horny her fırsatta ister; romantik sevgi sözlerinden sonra bazen
-        const qe = q.offerEv && (q.offerEv.find(([re]) => re.test(t)) || [])[1];
-        if (qe && !c.dislikes.includes(qe) && Math.random() < (q.offerChance[c.style] || 0)) {
-          const ev = EVENTS.find(e => e.id === qe);
-          state.offer[c.id] = qe;
-          out.push(her(c, OFFER.ask, { act: ev.label }));
-          lastSrc += ' · teklif: ' + qe;
-        }
-        else if (q.aff > 0) withOffer(c, out, OFFER.ask, c.style === 'horny' ? .45 : c.style === 'romantik' && q.cat === 'romantik' ? .3 : 0);
-      }
-    }
-    // Sahne sürerken anlatıma uymayan mesaj: karakter kendisi devam ettirir
-    const curTp = state.tempo[c.id];
-    if (!out && live && curTp && evOf(curTp)) { out = narrMore(c, curTp, evOf(curTp), t, true); tk = true; }
+    const x = { c, t, text, askedKey, offered, tp, tpEv, live, lastHer, learned, ev, phReq, inv, stop, tk: false };
+    let out = runRules(REPLY_RULES, x), fallback = false;
     if (!out) {
       fallback = true;
       addAff(c, 1);
-      const ms = moodState(c).key;
-      if (ms === 'neg' || ms === 'low') {
-        out = [her(c, ms === 'neg' ? MOOD_LINES.neg : MOOD_LINES.low)];
-        lastSrc = ms === 'neg' ? 'ruh hali: gergin' : 'ruh hali: yorgun';
-        if (ms === 'low' && c.style === 'horny' && !learned) fallbackOffer(c, out);
-      } else if (learned) out = [];
-      // Zincirdeki soruya cevap: zincir kaldığı yerden sürer
-      else if (askedKey === 'talk') out = smallTalk(c).out;
-      // Başka bir sorusuna cevap: konu değiştirmeden karşılık verir
-      else if (lastHer && isQ(lastHer.text)) {
-        const k = OFFER.yesRe.test(t) ? 'yes' : OFFER.noRe.test(t) ? 'no' : 'any';
-        out = [her(c, QA_ACK[k])];
-        lastSrc = 'sorusuna cevap: ' + k;
-      }
-      // Tanınmayan soru: konu dışı zincir adımı yerine geçiştirir
-      else if (isQ(t) || /(^|\s)m[ıiuü]\S*$/.test(t)) { out = [her(c, Q_DODGE)]; lastSrc = 'tanınmayan soru'; }
-      else {
-        // Hediye isteği zincir adımının yerine geçer; ikisi birden gelmez
-        const w = [];
-        lastSrc = 'yedek';
-        fallbackOffer(c, w, true);
-        out = w.length ? w : smallTalk(c).out;
-      }
+      out = runRules(FALLBACK_RULES, x);
     }
     if (learned && fallback) { out = [her(c, ACK[learned[0]], { x: learned[1] })]; lastSrc = 'hafıza: öğrendi ' + learned[0]; }
     if (learned) addAff(c, 2);
@@ -636,12 +836,15 @@
     // Ara sıra karakter de soru sorar (bekleyen teklif / hediye isteği yoksa)
     // Ara soru yeni konu açar: cevap zaten bir yedek/konu ya da soru içeriyorsa eklenmez
     if (!fallback && !out.some(x => x.text && x.text.includes('?')) &&
-      !ev && !tk && !live && !phReq && !state.asked[c.id] && !state.offer[c.id] && !(state.wish[c.id] || {}).fresh && Math.random() < .35) {
-      const missing = ['name', 'city', 'age', 'job'].filter(k => !m[k]);
+      !ev && !x.tk && !live && !phReq && !state.asked[c.id] && !state.offer[c.id] && !(state.wish[c.id] || {}).fresh && Math.random() < .35) {
+      // Temel bilgiler bitince pipi ölçüsünü sorar (önce uzunluk, sonra kalınlık)
+      const basic = ['name', 'city', 'age', 'job'].filter(k => !m[k]);
+      const missing = basic.length ? basic : ['cm', 'kalin'].filter(k => !m[k]).slice(0, 1);
       if (missing.length) {
         const k = pick(missing);
         state.asked[c.id] = k;
-        out.push({ from: 'her', text: pick(ASK[k]) });
+        out.push({ from: 'her', text: fill(pick(lines(ASK[k], c)), c) });
+        if (!basic.length) lastSrc += ' · sordu: ' + k;
       }
     }
     // Cevap takip edilmeyen bir soruyla bittiyse sonraki mesaj ona cevap sayılır:
@@ -669,7 +872,9 @@
   const cheatsOf = c => (state.cheats[c.id] = state.cheats[c.id] || []);
   const pregChance = c => { const P = NT.preg[c.preg] || {}; return c.preg === 'korunuyor' ? (ikna(c).ok ? P.ikna : 0) : P.chance || 0; };
   // Ün: takipçi = başlangıç + senin harcadığın coin / 2 + beğeni × 3; puan = takipçi + aldığı hediye × 20
-  const followers = c => (c.followers || 0) + Math.floor((state.spentBy[c.id] || 0) / 2) + Object.keys(state.likes).filter(k => k.startsWith(c.id + ':')).length * 3;
+  // Takip: sen istediğini takip edersin; yakınlık 40'ı geçince o da seni takip eder
+  const followsMe = c => aff(c) >= 40;
+  const followers = c => (c.followers || 0) + (state.follows[c.id] ? 1 : 0) + Math.floor((state.spentBy[c.id] || 0) / 2) + Object.keys(state.likes).filter(k => k.startsWith(c.id + ':')).length * 3;
   const giftsGot = c => (c.gifts0 || 0) + (state.gifts[c.id] || 0);
   const fameScore = c => followers(c) + giftsGot(c) * 20;
   const fameOf = c => { const s = fameScore(c); return [...NT.fame].reverse().find(([min]) => s >= min) || NT.fame[0]; };
@@ -771,6 +976,11 @@
     if (tp.pull) {
       if (OFFER.yesRe.test(t) || CP.cikar.re.test(t)) return pullOut(c, tp, true);
       if (CP.pull.noRe.test(t) || OFFER.noRe.test(t)) return ignorePull(c, tp);
+    }
+    if (tp.offer === 'yorgun') {
+      const R = CP.tekrar.rest;
+      if (R.persuadeRe.test(t)) return persuade(c, tp);
+      if (OFFER.yesRe.test(t) || R.hugRe.test(t)) return restHug(c, tp);
     }
     if (tp.offer) {
       const cpEv = EVENTS.find(e => e.id === tp.offer);
@@ -964,6 +1174,24 @@
     if (a) out.push(a.msg);
     return out;
   }
+  // Söylediğin ölçüye tepki (NARR.size) ya da göğüs arasında göğüs bedenine göre (NARR.boobSize)
+  const SIZE_EV = ['oral', 'altmisdokuz', 'handjob', 'yuz'];
+  const sizePain = c => { const m = mem(c); return (m.kalin === 'kalin' ? 2 : 0) + (m.cm >= 20 ? 1 : 0); };
+  function sizeLines(c, ev) {
+    if (ev.id === 'gogusarasi') {
+      if (Math.random() >= .6) return [];
+      const k = /^[AB]$/.test(c.boob) ? 'kucuk' : c.boob === 'C' ? 'orta' : 'buyuk';
+      lastSrc += ' · göğüs: ' + k;
+      return [her(c, NARR.boobSize[k])];
+    }
+    const m = mem(c), S = NARR.size;
+    if (!(CP.pen.includes(ev.id) || SIZE_EV.includes(ev.id)) || Math.random() >= S.chance) return [];
+    const opts = [m.cm >= 18 ? 'long' : m.cm && m.cm < 14 ? 'short' : null, m.kalin === 'kalin' ? 'thick' : m.kalin === 'ince' ? 'thin' : null].filter(Boolean);
+    if (!opts.length) return [];
+    const k = pick(opts);
+    lastSrc += ' · ölçü: ' + k;
+    return [her(c, S[k])];
+  }
   // Aynı olayın anlatımı: tepki, acı, haz; o gelebilir, "çıkar" isteyebilir
   // self: anlatıma uymayan mesaj; karakter kendi hareketiyle sürdürür (acı eklenmez)
   function narrMore(c, tp, ev, t, self) {
@@ -971,7 +1199,7 @@
     if (pen && !self && !(k && k.id === 'yavas') && painLevel(tp.pain) === 'dayanilmaz') return painStop(c, tp);
     lastSrc = '';
     const a = !self && actOf(c, t);
-    const pain = !pen ? 0 : self ? tp.pain || 0 : painAdd(c, tp.pain, (k ? (k.id === 'yavas' ? -PAIN.rest.yavas : PAIN.add[k.id] || 0) : PAIN.add.devam) + (a ? a.pain : 0));
+    const pain = !pen ? 0 : self ? tp.pain || 0 : painAdd(c, tp.pain, (k ? (k.id === 'yavas' ? -PAIN.rest.yavas : PAIN.add[k.id] || 0) : PAIN.add.devam) + (a ? a.pain : 0) + (k && k.id === 'yavas' ? 0 : sizePain(c)));
     const heat = heatAdd(c, tp, ev, k);
     addAff(c, 1);
     moodShift(c, .03, -4);
@@ -980,6 +1208,7 @@
     // Kısa tepki; haz yüksekken bitişe yakın tepki
     const out = [her(c, heat >= NARR.hot && Math.random() < .5 ? NARR.hotReact : NARR.short, { act: ev.label })];
     if (a) out.push(a.msg);
+    if (!self) out.push(...sizeLines(c, ev));
     if (self) {
       const alt = pen && Math.random() < NARR.switchChance && pick(EVENTS.filter(e => CP.pen.includes(e.id) && !CP.events.includes(e.id) && e.id !== ev.id && !c.dislikes.includes(e.id)));
       if (alt) { state.offer[c.id] = alt.id; out.push(her(c, NARR.switchAsk, { act: alt.label })); lastSrc += ' · pozisyon teklifi: ' + alt.id; }
@@ -1026,13 +1255,14 @@
     return out;
   }
   // İçindeyken tekrar: tur sayacı; enerji, acı ve kişiliğin tur sınırı durdurur
-  function againIn(c, tp) {
+  // force: ikna edildi (enerji ve tur sınırına bakmaz, acıya bakar)
+  function againIn(c, tp, force) {
     const ev = evOf(tp), K = CP.tekrar, round = (tp.round || 1) + 1, hates = c.dislikes.includes(ev.id);
     const lim = hates ? K.limit.hate : K.limit[c.style] || 2;
-    const keep = () => { state.tempo[c.id] = { ...tp, n: TEMPO.turns, pull: false, offer: null }; };
+    const keep = rest => { state.tempo[c.id] = { ...tp, n: TEMPO.turns, pull: false, offer: rest ? 'yorgun' : null }; };
     if (painLevel(tp.pain) === 'dayanilmaz') { keep(); lastSrc = `tekrar: acı dayanılmaz (${tp.pain})`; return [her(c, PAIN.lines.dayanilmaz)]; }
-    if (mood(c).e < (c.style === 'horny' ? 8 : 15)) { keep(); lastSrc = 'tekrar: enerji bitti'; return [her(c, K.tired)]; }
-    if (round > lim) { keep(); lastSrc = `tekrar: tur sınırı (${lim})`; return [her(c, K.stop)]; }
+    if (!force && mood(c).e < (c.style === 'horny' ? 8 : 15)) { keep(true); lastSrc = 'tekrar: enerji bitti · sarılma teklifi'; return [her(c, K.tired)]; }
+    if (!force && round > lim) { keep(true); lastSrc = `tekrar: tur sınırı (${lim}) · sarılma teklifi`; return [her(c, K.stop)]; }
     const fav = K.fav === c.style, pain = painAdd(c, tp.pain, PAIN.add.tekrar), x = { n: round };
     addAff(c, fav ? 3 : hates ? 0 : 2);
     moodShift(c, hates ? 0 : .15, -15);
@@ -1045,6 +1275,31 @@
       out.push(her(c, CP.offer.tekrar)); state.tempo[c.id].offer = 'tekrar'; lastSrc += ' · tekrar teklif';
     }
     return out;
+  }
+
+  // Yorgunken sarılma teklifine "evet": sahne biter, dinlenirler
+  function restHug(c, tp) {
+    const ev = evOf(tp), R = CP.tekrar.rest;
+    state.tempo[c.id] = null;
+    addAff(c, 3);
+    moodShift(c, .15, 10);
+    lastSrc = `yorgun: sarıldınız · ${ev.id} bitti`;
+    return [sceneMsg(c, R.hugScene, ev, 'Sarılma', '🫂'), her(c, R.hugA)];
+  }
+  // Yorgunken ikna: kişiliğe göre ihtimal, her reddedilişte azalır; ikna olursa bir tur daha (acı sınırı geçerli)
+  function persuade(c, tp) {
+    const R = CP.tekrar.rest, tries = tp.nag || 0;
+    const p = Math.max(.05, (R.chance[c.style] || .3) - tries * R.drop);
+    if (Math.random() < p) {
+      moodShift(c, 0, R.energy);
+      const out = againIn(c, { ...tp, nag: 0 }, true);
+      lastSrc = `ikna: başarılı (%${Math.round(p * 100)}) · ` + lastSrc;
+      return [her(c, R.yes), ...out];
+    }
+    addAff(c, -1);
+    state.tempo[c.id] = { ...tp, n: TEMPO.turns, pull: false, offer: 'yorgun', nag: tries + 1 };
+    lastSrc = `ikna: reddetti (%${Math.round(p * 100)}, ${tries + 1}. deneme)`;
+    return [her(c, R.no)];
   }
 
   // Yakınlık engeli yok. offered: karakterin kendi teklifine "evet" dendi (ruh hali kontrolü yok)
@@ -1087,7 +1342,7 @@
       going ? her(c, narrGroup(ev), x) : her(c, REACT.after, x)
     ];
     if (cp) out.push(...cumIn(c, ev));
-    if (going) return out;
+    if (going) return [...out, ...sizeLines(c, ev)];
     // Creampie'den sonra: içinde kal ya da bir daha teklifi
     if (cp) {
       const kind = Math.random() < CP.offerChance.tekrar[c.style] ? 'tekrar' : Math.random() < CP.offerChance.kal[c.style] ? 'kal' : null;
@@ -1205,6 +1460,8 @@
     const b = $('#navBadge');
     b.hidden = !n;
     b.textContent = n;
+    const v = state.visits.filter(x => x.fresh && byId(x.id)).length, mb = $('#meBadge');
+    if (mb) { mb.hidden = !v; mb.textContent = v; }
   }
 
   function sheet(html) {
@@ -1245,11 +1502,17 @@
     const q = lower(homeQ);
     const list = CHARACTERS
       .filter(c => ['Tümü', 'Popüler'].includes(cityFilter) || (cityFilter === 'Çevrimiçi' ? awake(c) : isNew(c)))
-      .filter(c => !q || [c.name, c.real, c.city, c.job, PERSONAS[c.style].label].some(x => x && lower(x).includes(q)))
+      .filter(c => !q || [c.name, c.nick, c.real, c.city, c.job, PERSONAS[c.style].label].some(x => x && lower(x).includes(q)))
       .sort((a, b) => (cityFilter === 'Popüler' ? fameScore(b) - fameScore(a) : awake(b) - awake(a)));
     view.innerHTML = `
       <div class="page-pad">
-        <div class="top-bar"><div class="brand">bouquet</div></div>
+        <div class="top-bar"><div class="brand">bouquet</div>${coinPill()}</div>
+        ${seasonBanner()}
+        <div class="banners">
+          <a class="banner purple" href="#/rooms"><b>Sesli Odalar</b><small>${ROOMS.length} oda · katıl, konuş</small><span class="art">🎙️</span></a>
+          <a class="banner gold" href="#/rank"><b>Sıralama</b><small>Gönül ve zengin listesi</small><span class="art">🏆</span></a>
+        </div>
+        ${liveStrip()}
         <a class="banner green wide" href="#/feed"><b>Akış</b><small>Anları gör, beğen</small><span class="art">📸</span></a>
         <div class="tabs">${cities.map(x => `<button data-city="${esc(x)}" class="${x === cityFilter ? 'active' : ''}">${esc(x)}</button>`).join('')}</div>
         <input class="field" id="homeQ" placeholder="🔎 İsim, şehir, meslek, kişilik ara" value="${esc(homeQ)}" autocomplete="off" style="margin-bottom:8px">
@@ -1283,22 +1546,93 @@
     return (m.from === 'me' ? 'Sen: ' : '') + m.text;
   }
 
+  let msgTab = 'msg', msgFilter = 'all', contactFilter = 'all', contactAsc = false;
+
+  const contactGroups = () => [
+    ['rel', 'Yakınlık Bağı', CHARACTERS.filter(c => state.rel[c.id])],
+    ['fans', 'Beni Takip Edenler', CHARACTERS.filter(followsMe)],
+    ['following', 'Takip Ettiklerim', CHARACTERS.filter(c => state.follows[c.id])],
+    ['mutual', 'Karşılıklı Takip', CHARACTERS.filter(c => state.follows[c.id] && followsMe(c))]
+  ];
+  function contactsHtml() {
+    const filters = [['all', 'Tümü'], ['gift', 'Hediye gönderdiklerim'], ['online', 'Çevrimiçi']];
+    let list = CHARACTERS.filter(c => (state.chats[c.id] || []).length || aff(c));
+    if (contactFilter === 'gift') list = list.filter(c => state.gifts[c.id]);
+    if (contactFilter === 'online') list = list.filter(awake);
+    list.sort((a, b) => (awake(b) - awake(a)) || (contactAsc ? aff(a) - aff(b) : aff(b) - aff(a)));
+    return `
+      <div class="c-groups">${contactGroups().map(([k, t, l]) => `<button class="c-group" data-g="${k}"><span>${t}</span><b>${l.length}</b><i>›</i></button>`).join('')}</div>
+      <div class="c-head"><b>Yakınlık <small>(${list.length})</small></b><button id="cSort" aria-label="Sırala">⇅</button></div>
+      <div class="c-filters">${filters.map(([k, t]) => `<button data-cf="${k}" class="${contactFilter === k ? 'active' : ''}">${t}</button>`).join('')}</div>
+      <div class="c-note">Şu anda çevrimiçi olanlar önce gösterilir</div>
+      <div class="list">${list.length ? list.map(c => {
+        const mine = (state.chats[c.id] || []).filter(m => m.from === 'me').length, g = state.gifts[c.id] || 0;
+        return `<a class="c-row" href="#/c/${c.id}">${ava(c, 56)}
+          <div class="info"><div class="name">${esc(c.name)}</div>
+            <div class="chips"><span class="chip">💬 ${mine}</span>${g ? `<span class="chip">🎁 ${g}</span>` : ''}${relChip(c)}</div></div>
+          <span class="chip lv">♥ ${aff(c)}</span></a>`;
+      }).join('') : '<div class="empty"><span class="big">💞</span>Henüz kimseyle yakınlaşmadın</div>'}</div>`;
+  }
+  function contactSheet(key) {
+    const [, title, list] = contactGroups().find(g => g[0] === key);
+    const bg = sheet(`<h3>${title} <small>(${list.length})</small></h3>
+      ${list.length ? list.map(c => `<a class="c-row" href="#/p/${c.id}">${ava(c, 48)}
+        <div class="info"><div class="name">${esc(c.name)}</div><div class="chips"><span class="chip">${esc(c.city)}</span><span class="chip">${c.age}yş</span></div></div>
+        <span class="chip lv">♥ ${aff(c)}</span></a>`).join('') : `<div class="empty">${key === 'fans' ? 'Biriyle yakınlaşınca (40+) seni takip etmeye başlar' : 'Burada henüz kimse yok'}</div>`}`);
+    bg.querySelectorAll('.c-row').forEach(a => a.addEventListener('click', closeSheet));
+  }
+  const hhmm = t => new Date(t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' });
+
+  function callsHtml() {
+    const list = state.calls.filter(e => byId(e.id));
+    if (!list.length) return '<div class="empty"><span class="big">📞</span>Henüz arama yok.<br>Sohbette 📞 ya da 📹 ile arayabilirsin.</div>';
+    return `<div class="list">${list.map(e => {
+      const c = byId(e.id), d = new Date(e.t);
+      const when = d.toDateString() === new Date().toDateString() ? hhmm(e.t) : d.toLocaleDateString('tr', { day: 'numeric', month: 'short' }) + ' ' + hhmm(e.t);
+      return `<div class="call-row">
+        <a href="#/c/${c.id}">${ava(c, 56, { unread: false })}</a>
+        <a class="info" href="#/c/${c.id}"><div class="name">${esc(c.name)}</div>
+          <div class="st${e.ok ? '' : ' bad'}">↗ ${esc(e.text.replace(/^\S+ /, ''))}</div><small>${when}</small></a>
+        <button class="call-btn" data-call="voice" data-id="${c.id}" aria-label="Sesli ara">📞</button>
+        <button class="call-btn" data-call="video" data-id="${c.id}" aria-label="Görüntülü ara">📹</button></div>`;
+    }).join('')}</div>`;
+  }
+
   function pageMessages() {
-    const ids = Object.keys(state.chats).filter(byId).sort((a, b) => {
-      const pa = state.pinned.includes(a), pb = state.pinned.includes(b);
-      if (pa !== pb) return pb - pa;
-      return ((state.chats[b].at(-1) || {}).t || 0) - ((state.chats[a].at(-1) || {}).t || 0);
-    });
+    const all = Object.keys(state.chats).filter(byId);
+    const unreadN = all.filter(id => state.unread[id]).length;
+    const ids = all
+      .filter(id => msgFilter === 'all' || (msgFilter === 'unread' ? state.unread[id] : awake(byId(id))))
+      .sort((a, b) => {
+        const pa = state.pinned.includes(a), pb = state.pinned.includes(b);
+        if (pa !== pb) return pb - pa;
+        return ((state.chats[b].at(-1) || {}).t || 0) - ((state.chats[a].at(-1) || {}).t || 0);
+      });
+    const tabs = [['contacts', 'Rehber'], ['msg', 'Mesaj'], ['calls', 'Arama']];
+    const filters = [['all', 'Tümü'], ['unread', `Okunmamış${unreadN ? ` (${unreadN})` : ''}`], ['online', 'Çevrimiçi']];
+    const emptyMsg = !all.length ? '💬</span>Henüz sohbet yok. Ana sayfadan birine “Hi” de.'
+      : msgFilter === 'unread' ? '✅</span>Okunmamış mesaj yok.' : '🌙</span>Şu an çevrimiçi kimse yok.';
     view.innerHTML = `
-      <div class="page-pad"><div class="top-bar"><h1 class="h-title">Mesajlar</h1></div></div>
-      ${ids.length ? '' : '<div class="empty"><span class="big">💬</span>Henüz sohbet yok. Ana sayfadan birine “Hi” de.</div>'}
+      <div class="page-pad"><div class="top-bar"><h1 class="h-title">Mesajlar</h1></div>
+        <div class="tabs msg-tabs">${tabs.map(([k, t]) => `<button data-mt="${k}" class="${msgTab === k ? 'active' : ''}">${t}</button>`).join('')}</div>
+        ${msgTab === 'msg' ? `<div class="tabs sub-tabs">${filters.map(([k, t]) => `<button data-f="${k}" class="${msgFilter === k ? 'active' : ''}">${t}</button>`).join('')}</div>` : ''}
+      </div>
+      ${msgTab === 'contacts' ? contactsHtml() : msgTab === 'calls' ? callsHtml() : `
+      ${ids.length ? '' : `<div class="empty"><span class="big">${emptyMsg}</div>`}
       <div class="list">${ids.map(id => {
         const c = byId(id), last = state.chats[id].at(-1) || {};
         const time = last.t ? new Date(last.t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' }) : '';
         return `<a class="msg-row" href="#/c/${id}" data-id="${id}">${ava(c, 56)}<div class="info">
           <div class="top"><span class="name">${state.pinned.includes(id) ? '📌 ' : ''}${esc(c.name)}</span><span class="time">${time}</span></div>
           <div class="last${state.pending[id] ? ' wait' : ''}">${state.pending[id] ? '😴 Uyuyor, uyanınca cevap verecek' : esc(lastText(last))}</div></div></a>`;
-      }).join('')}</div>`;
+      }).join('')}</div>`}`;
+    view.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { msgTab = b.dataset.mt; pageMessages(); });
+    view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { msgFilter = b.dataset.f; pageMessages(); });
+    view.querySelectorAll('[data-call]').forEach(b => b.onclick = () => startCall(byId(b.dataset.id), b.dataset.call));
+    view.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { contactFilter = b.dataset.cf; pageMessages(); });
+    view.querySelectorAll('[data-g]').forEach(b => b.onclick = () => contactSheet(b.dataset.g));
+    const sort = $('#cSort');
+    if (sort) sort.onclick = () => { contactAsc = !contactAsc; pageMessages(); };
     view.querySelectorAll('.msg-row').forEach(row => {
       let timer, fired = false, x0, y0;
       const cancel = () => clearTimeout(timer);
@@ -1314,9 +1648,29 @@
   }
 
   // ---------- Profil ----------
+  let profTab = 'profile';
+  // Hediye koleksiyonu: senden gelenler sohbetteki hediye mesajlarından; başkalarından gelenler (gifts0) karaktere göre sabit dağıtılır, ucuzlar daha sık
+  function giftsTab(c) {
+    const mine = {}, others = {}, base = GIFTS.filter(g => !g.season);
+    (state.chats[c.id] || []).forEach(m => { if (m.from === 'me' && m.gift) mine[m.gift] = (mine[m.gift] || 0) + 1; });
+    const list = [...GIFTS.filter(g => giftOn(g) || mine[g.id]), ...Object.entries(RELATIONS).map(([k, r]) => ({ id: 'rel-' + k, ...r.gift }))];
+    for (let i = 0; i < (c.gifts0 || 0); i++) {
+      const r = (hash(c.id + ':g' + i) % 1000) / 1000;
+      const g = base[Math.floor(base.length * r * r * r)];
+      others[g.id] = (others[g.id] || 0) + 1;
+    }
+    const all = list.map(g => ({ g, me: mine[g.id] || 0, n: (mine[g.id] || 0) + (others[g.id] || 0) }))
+      .sort((a, b) => (!!b.n - !!a.n) || b.g.cost - a.g.cost);
+    const got = all.filter(x => x.n);
+    const count = got.reduce((a, x) => a + x.n, 0), value = got.reduce((a, x) => a + x.g.cost * x.n, 0), fromMe = got.reduce((a, x) => a + x.me, 0);
+    return `
+      <div class="gift-wall-head"><b>Hediye koleksiyonu · ${got.length}/${all.length}</b>
+        <small>${count} hediye · toplam değer ${fmt(value)} coin · senden ${fromMe}</small></div>
+      <div class="gift-wall">${all.map(x => `<div class="${x.n ? '' : 'off'}${x.me ? ' me' : ''}"><span>${x.g.emoji}</span><b>${esc(x.g.name)}</b><small>${x.n ? 'x' + x.n : fmt(x.g.cost)}</small></div>`).join('')}</div>
+      <button class="btn pink block" id="giftBtn2" style="margin-top:14px;width:100%">🎁 Hediye gönder</button>`;
+  }
+
   function pageProfile(c) {
-    const st = state.stats[c.id] || {};
-    const total = Object.values(st).reduce((a, b) => a + b, 0);
     const photos = album(c), cover = coverPhoto(c), ms = moodState(c);
     view.innerHTML = `
       <div class="cover" style="background:linear-gradient(160deg,${c.color[0]},${c.color[1]})">
@@ -1327,17 +1681,16 @@
         ${ava(c, 96, { dot: false, unread: false })}
         <div class="pname">${esc(c.name)}, ${c.age} <span class="online-pill${awake(c) ? '' : ' off'}">${awake(c) ? 'Çevrimiçi' : 'Uyuyor'}</span></div>
         <div class="pbio">${esc(c.bio)}</div>
-        <div class="chips">${chips(c)}</div>
+        <div class="chips">${chips(c)}${followsMe(c) ? `<span class="chip">${state.follows[c.id] ? '💞 Karşılıklı takip' : '👀 Seni takip ediyor'}</span>` : ''}</div>
         <div class="stats">
           <div><b>${aff(c)}</b><span>Yakınlık</span></div>
-          <div><b>${(state.chats[c.id] || []).filter(m => m.from === 'me').length}</b><span>Mesaj</span></div>
           <div><b>${kNum(followers(c))}</b><span>Takipçi</span></div>
-          <div><b>${kNum(giftsGot(c))}</b><span>Hediye</span></div>
-          <div><b>${total}</b><span>Olay</span></div>
-        </div>
+          <div><b>${kNum(giftsGot(c))}</b><span>Hediye</span></div>        </div>
       </div>
       <div class="mood-strip"><span class="em">${ms.em}</span><div class="txt"><b>${ms.label}</b><small>Enerji %${Math.round(mood(c).e)} · Uyku ${c.sleep[0]}:00–${c.sleep[1]}:00</small></div></div>
       <div class="sheet-body">
+        <div class="tabs">${[['profile', 'Profil'], ['moments', 'Anlar'], ['gifts', 'Hediyeler']].map(([k, t]) => `<button data-pt="${k}" class="${profTab === k ? 'active' : ''}">${t}</button>`).join('')}</div>
+        ${profTab === 'gifts' ? giftsTab(c) : profTab === 'moments' ? (postsHtml(feedPosts().filter(p => p.c.id === c.id)) || '<div class="empty">Henüz paylaşım yok</div>') : `
         ${photos.length ? '' : `<div class="hint">Fotoğraf yok. <code>characters/</code> klasörüne <code>${c.id}.jpg</code> koyup <b>fotograf-ekle.bat</b>'ı çalıştır.</div>`}
         <div class="sec-title">Hakkında</div>
         ${c.real && c.real !== c.name ? `<div class="info-row"><span>Adı</span><b>${esc(c.real)}</b></div>` : ''}
@@ -1362,13 +1715,21 @@
         <div class="rel-grid">${Object.entries(RELATIONS).map(([k, r]) => `
           <div class="rel-card${state.rel[c.id] === k ? ' on' : ''}" style="--rc:${r.color}"><em>${r.gift.emoji}</em><b>${r.tag}</b><small>${r.title}</small>
             ${state.rel[c.id] === k ? '<i>💞 senin</i>' : `<button class="btn sm" data-rel="${k}">🪙 ${fmt(r.gift.cost)}</button>`}</div>`).join('')}</div>
-        <p class="hint">Bağ kurulunca yakınlık daha yavaş erir. Karakter başına tek bağ olur, yenisi eskisinin yerine geçer.</p>
-        <div class="sec-title">Olaylar</div>
-        <div class="ev-grid">${EVENTS.map(ev => `<div class="ev"><span>${ev.emoji}</span><b>${ev.label}</b><small>${st[ev.id] || 0} kez</small></div>`).join('')}</div>
+        <p class="hint">Bağ kurulunca yakınlık daha yavaş erir. Karakter başına tek bağ olur, yenisi eskisinin yerine geçer.</p>`}
       </div>
-      <div class="cta-bar"><button class="follow" id="giftBtn">🎁</button><a class="btn pink" href="#/c/${c.id}">💬 Sohbet et</a></div>`;
+      <div class="cta-bar"><button class="follow${state.follows[c.id] ? ' on' : ''}" id="followBtn" aria-label="Takip">${state.follows[c.id] ? '💗' : '🤍'}</button><button class="follow" id="giftBtn">🎁</button><a class="btn pink" href="#/c/${c.id}">💬 Sohbet et</a></div>`;
+    $('#followBtn').onclick = () => {
+      state.follows[c.id] = !state.follows[c.id];
+      if (state.follows[c.id]) moodShift(c, .03);
+      toast(state.follows[c.id] ? `💗 ${c.name} takip ediliyor` : 'Takipten çıkıldı');
+      save();
+      pageProfile(c);
+    };
     view.querySelectorAll('[data-lb]').forEach(img => img.onclick = () => lightbox(photos, +img.dataset.lb));
     $('#giftBtn').onclick = () => giftSheet(c, () => pageProfile(c));
+    if ($('#giftBtn2')) $('#giftBtn2').onclick = () => giftSheet(c, () => pageProfile(c));
+    view.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { profTab = b.dataset.pt; pageProfile(c); });
+    if (profTab === 'moments') bindPosts(() => pageProfile(c));
     view.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => sendRel(c, b.dataset.rel, () => pageProfile(c)));
   }
   function decayNote(c) {
@@ -1390,9 +1751,9 @@
       <p class="hint">Bakiyen ${msgWord(state.coins)} ya da ${fmt(Math.floor(state.coins / COST.voice * 60))} sn sesli arama eder.</p>
       ${tab === 'gift' ? `
       <p class="hint">${WANT[want(c)].icon} ${WANT[want(c)].label}: ${WANT[want(c)].sub}</p>
-      <div class="gift-grid">${GIFTS.map(g => {
+      <div class="gift-grid">${shopGifts().map(g => {
         const w = (state.wish[c.id] || {}).g === g.id || state.sulk[c.id] === g.id;
-        return `<button data-g="${g.id}" class="${cls(g.cost, w)}"><span>${g.emoji}</span><b>${g.name}</b>${priceTag(g.cost)}${w ? '<i class="cost-eq">istiyor</i>' : ''}</button>`;
+        return `<button data-g="${g.id}" class="${cls(g.cost, w)}${g.season ? ' season' : ''}${g.cost >= GIFT_FX ? ' fx' : ''}"><span>${g.emoji}</span><b>${g.name}</b>${priceTag(g.cost)}${w ? '<i class="cost-eq">istiyor</i>' : ''}</button>`;
       }).join('')}</div>` : `
       <p class="hint">Bağ kurar, profilinde rozet olarak görünür ve yakınlığın daha yavaş erir. Tek bağ olur, yenisi eskisinin yerine geçer.</p>
       <div class="gift-grid">${Object.entries(RELATIONS).map(([k, r]) => `<button data-rel="${k}" class="${cls(r.gift.cost, state.rel[c.id] === k)}"><span>${r.gift.emoji}</span><b>${r.tag} · ${r.title}</b>${priceTag(r.gift.cost)}${state.rel[c.id] === k ? '<i class="cost-eq">💞 senin</i>' : ''}</button>`).join('')}</div>`}`);
@@ -1411,6 +1772,7 @@
       appendToOpen(c, me);
       const out = awake(c) ? [r.msg, ...r.extra] : [];
       deliver(c, out);
+      giftFx(g, c);
       toast(`${g.emoji} ${g.name} gönderildi · ${msgWord(g.cost)} gitti, ${msgWord(state.coins)} kaldı`);
       if (after) after();
     });
@@ -1431,7 +1793,7 @@
     save();
     appendToOpen(c, me);
     deliver(c, awake(c) ? [her(c, REL_REACT[k]), ...res.extra] : []);
-    burst(g.emoji);
+    giftFx(g, c);
     toast(`💞 Artık ${c.name} ile ${r.tag} sensin`);
     if (after) after();
   }
@@ -1475,8 +1837,9 @@
     save();
     updateBadge();
 
+    const vip = userLv().vip, mine = msgs.filter(m => m.from === 'me').length;
     view.innerHTML = `
-      <div class="chat">
+      <div class="chat${vip ? ' vip' : ''}"${vip ? ` style="--vipg:${vip.frame}"` : ''}>
         <div class="chat-head">
           <a class="icon-btn" href="#/messages">${ICON_BACK}</a>
           <a class="who" href="#/p/${c.id}">${ava(c, 40, { unread: false })}<span><b>${esc(c.name)}</b><small>${awake(c) ? 'Çevrimiçi' : 'Uyuyor 😴'} · ${esc(c.city)}</small></span></a>
@@ -1489,6 +1852,7 @@
           </div>
         </div>
         <div class="msgs" id="msgs">${msgs.map((m, i) => msgHtml(m, c, msgs[i - 1])).join('')}</div>
+        <div class="ice" id="ice"${mine < 5 ? '' : ' hidden'}></div>
         <form class="composer" id="composer">
           <input id="msgInput" placeholder="Mesaj yaz… (${COST.msg} coin · ${msgWord(state.coins)}lık bakiye)" autocomplete="off" maxlength="300">
           <button class="send-btn" type="submit">${ICON_SEND}</button>
@@ -1497,6 +1861,7 @@
           <button id="tVoice"><span>📞</span>Sesli</button>
           <button id="tVideo"><span>📹</span>Görüntülü</button>
           <button id="tGift"><span>🎁</span>Hediye</button>
+          <button id="tIce"><span>💡</span>Konu</button>
           <button id="tProfile"><span>👤</span>Profil</button>
         </div>
       </div>`;
@@ -1510,6 +1875,17 @@
     $('#tVoice').onclick = () => startCall(c, 'voice');
     $('#tVideo').onclick = () => startCall(c, 'video');
     $('#tProfile').onclick = () => { location.hash = '#/p/' + c.id; };
+    // Konu botu: QUESTIONS örneklerinden 3 soru; dokununca kutuya yazar (göndermez)
+    const ice = $('#ice');
+    const drawIce = () => {
+      const pool = QUESTIONS.filter(q => q.ex && q.cat !== 'kaba' && (q.cat !== 'azgin' || aff(c) >= 30));
+      const qs = [...pool].sort(() => Math.random() - .5).slice(0, 3);
+      ice.innerHTML = `<span class="ice-bot">🤖</span>${qs.map(q => `<button type="button" data-ice="${esc(q.ex)}">${esc(cap(q.ex))}</button>`).join('')}<button type="button" class="ice-re" aria-label="Yenile">🔄</button>`;
+      ice.querySelectorAll('[data-ice]').forEach(b => b.onclick = () => { input.value = b.textContent; input.focus(); });
+      ice.querySelector('.ice-re').onclick = drawIce;
+    };
+    drawIce();
+    $('#tIce').onclick = () => { ice.hidden = !ice.hidden; if (!ice.hidden) drawIce(); };
     $('#menuBtn').onclick = () => chatMenu(c);
     if (state.pending[c.id]) wake();
   }
@@ -1527,10 +1903,10 @@
       const a = b.dataset.a;
       closeSheet();
       if (a === 'mem') {
-        const m = mem(c), rows = [['Adın', m.name], ['Yaşın', m.age], ['Şehrin', m.city], ['Mesleğin', m.job], ['Sevdiklerin', (m.likes || []).join(', ')]];
+        const m = mem(c), rows = [['Adın', m.name], ['Yaşın', m.age], ['Şehrin', m.city], ['Mesleğin', m.job], ['Sevdiklerin', (m.likes || []).join(', ')], ['Uzunluk', m.cm && m.cm + ' cm'], ['Kalınlık', m.kalin && KALIN[m.kalin]]];
         sheet(`<div class="sheet-head"><b>${esc(c.name)} senin hakkında</b></div>
           ${rows.map(([k, v]) => `<div class="info-row"><span>${k}</span><b>${v ? esc(v) : '<i class="muted">bilmiyor</i>'}</b></div>`).join('')}
-          <p class="hint">Sohbette “İzmirliyim”, “25 yaşındayım”, “adım Can”, “mühendis olarak çalışıyorum”, “kahve severim” gibi şeyler söylediğinde öğrenir.</p>`);
+          <p class="hint">Sohbette “İzmirliyim”, “25 yaşındayım”, “adım Can”, “mühendis olarak çalışıyorum”, “kahve severim”, “20 cm”, “pipim kalın” gibi şeyler söylediğinde öğrenir.</p>`);
       } else if (a === 'pin') togglePin(c);
       else if (a === 'gift') giftSheet(c);
       else if (a === 'clear' && deleteChat(c)) location.hash = '#/messages';
@@ -1694,7 +2070,11 @@
   function startCall(c, kind) {
     if (call) return;
     const cost = COST[kind], video = kind === 'video', label = video ? '📹 Görüntülü arama' : '📞 Sesli arama';
-    const log = text => { const m = { from: 'sys', text, t: Date.now() }; chat(c).push(m); appendToOpen(c, m); save(); };
+    const log = (text, ok) => {
+      const m = { from: 'sys', text, t: Date.now() }; chat(c).push(m); appendToOpen(c, m);
+      state.calls.unshift({ id: c.id, kind, text, ok: !!ok, t: m.t }); state.calls.length = Math.min(state.calls.length, 100);
+      save();
+    };
     if (!awake(c)) return log(`${label}: ${c.name} uyuyor, açmadı 😴`);
     if (state.coins < cost) return noCoins(cost);
     const neg = moodState(c).key === 'neg';
@@ -1765,7 +2145,7 @@
       const sec = Math.floor((Date.now() - call.start) / 1000), paid = call.paid;
       call = null;
       el.remove();
-      log(`${label} · ${mmss(sec)} · 🪙 ${paid * cost}${why ? ' · ' + why : ''}`);
+      log(`${label} · ${mmss(sec)} · 🪙 ${paid * cost}${why ? ' · ' + why : ''}`, true);
       deliver(c, [her(c, VC.bye)]);
     }
     el.querySelector('#callEnd').onclick = () => end();
@@ -1784,40 +2164,38 @@
   // ---------- Akış ----------
   function feedPosts() {
     const day = new Date(); day.setHours(0, 0, 0, 0);
+    const dn = Math.floor(day.getTime() / 864e5);
+    const post = (c, key, text, img) => { const h = hash(key); return { key, c, text, img, t: day.getTime() + 8 * 3600e3 - (h % 60) * 3600e3, likes: 5 + h % 40 + Math.round(followers(c) * (.02 + (h % 50) / 1000)) }; };
     return CHARACTERS.flatMap(c => {
-      const a = album(c);
-      return (c.posts || []).map((text, i) => {
-        const key = `${c.id}:${i}`, h = hash(key);
-        return { key, c, text, img: a.length ? a[(i + 1) % a.length] : null, t: day.getTime() + 8 * 3600e3 - (h % 60) * 3600e3, likes: 5 + h % 40 + Math.round(followers(c) * (.02 + (h % 50) / 1000)) };
-      });
+      const a = album(c), tl = TEXT_POSTS[c.style] || TEXT_POSTS.notr, s = hash(`${c.id}:${dn}`) % tl.length;
+      // Yazı gönderileri: günde 2 tane, her gün farklı
+      const texts = [s, (s + 3) % tl.length].map((ix, j) => post(c, `${c.id}:t${dn}${j}`, tl[ix], null));
+      return [...(c.posts || []).map((text, i) => post(c, `${c.id}:${i}`, text, a.length ? a[(i + 1) % a.length] : null)), ...texts];
     }).filter(p => p.t < Date.now()).sort((a, b) => b.t - a.t);
   }
 
-  function pageFeed() {
-    const posts = feedPosts();
-    view.innerHTML = `
-      <div class="page-pad">
-        <div class="top-bar"><h1 class="h-title">Akış</h1></div>
-        ${posts.map(p => {
+  function postsHtml(posts) {
+    return posts.map(p => {
           const liked = state.likes[p.key];
           return `<div class="post">
             <a class="p-head" href="#/p/${p.c.id}">${ava(p.c, 44, { unread: false })}<div><b>${esc(p.c.name)}</b><small>📍 ${esc(p.c.city)} · ${ago(p.t)}</small></div></a>
-            <p>${esc(p.text)}</p>
+            <p${p.img ? '' : ' class="p-txt"'}>${esc(p.text)}</p>
             ${p.img ? `<div class="p-img"><img src="${esc(p.img)}" alt="" loading="lazy" data-pic></div>` : ''}
             <div class="p-actions">
               <button class="${liked ? 'on' : ''}" data-like="${p.key}">${liked ? '❤️' : '🤍'} ${p.likes + (liked ? 1 : 0)}</button>
               <form data-cmt="${p.c.id}"><input placeholder="Yorum yaz…" maxlength="200"><button>Gönder</button></form>
             </div>
           </div>`;
-        }).join('')}
-      </div>`;
+        }).join('');
+  }
+  function bindPosts(redraw) {
     view.querySelectorAll('[data-pic]').forEach(img => img.onclick = () => lightbox([img.getAttribute('src')]));
     view.querySelectorAll('[data-like]').forEach(b => b.onclick = () => {
       const k = b.dataset.like, c = byId(k.split(':')[0]);
       if (state.likes[k]) delete state.likes[k];
       else { state.likes[k] = true; addAff(c, 1); moodShift(c, .05); }
       save();
-      pageFeed();
+      redraw();
     });
     view.querySelectorAll('[data-cmt]').forEach(f => f.onsubmit = e => {
       e.preventDefault();
@@ -1826,6 +2204,15 @@
       inp.value = '';
       toast(`Yorumun ${c.name}'e iletildi 💬`);
     });
+  }
+
+  function pageFeed() {
+    view.innerHTML = `
+      <div class="page-pad">
+        <div class="top-bar"><h1 class="h-title">Akış</h1></div>
+        ${postsHtml(feedPosts())}
+      </div>`;
+    bindPosts(pageFeed);
   }
 
   // ---------- Ben ----------
@@ -1837,6 +2224,8 @@
     view.innerHTML = `
       <div class="page-pad">
         <h1 class="h-title">Ben</h1>
+        ${levelCard()}
+        ${visitsCard()}
         <div class="card">
           <div class="sec-title" style="margin-top:0">Adın</div>
           <input class="field" id="userName" value="${esc(state.user.name)}" maxlength="24">
@@ -1878,6 +2267,7 @@
       if (account) { account.name = state.user.name; saveAcc(); }
       save(); toast('Kaydedildi');
     };
+    bindMeSocial(pageMe);
     $('#aboutBtn').onclick = () => sheet(`<div class="sheet-head"><b>ℹ️ Hakkımızda</b></div>${aboutHtml()}`);
     $('#logoutBtn').onclick = () => { save(); accDb.cur = null; saveAcc(); location.hash = '#/home'; location.reload(); };
     $('#resetBtn').onclick = () => {
@@ -2146,7 +2536,16 @@
       <div class="lab-pair">
         <button class="btn ghost" id="panelPass">🔑 Şifreyi değiştir</button>
         <button class="btn ghost" id="panelLock">🔒 Kilitle</button>
-      </div></div>`;
+      </div>
+      <button class="btn ghost block" id="wipeBtn" style="margin-top:10px">🗑️ Uygulama verilerini sıfırla</button></div>`;
+    $('#wipeBtn').onclick = () => {
+      if (!confirm('Bu cihazdaki BÜTÜN veriler silinsin mi? Hesaplar, sohbetler, coinler, karakterler ve panel şifresi gider.')) return;
+      if (prompt('Onaylamak için SIFIRLA yaz') !== 'SIFIRLA') return toast('İptal edildi');
+      localStorage.clear();
+      sessionStorage.clear();
+      location.hash = '#/home';
+      location.reload();
+    };
     $('#panelLock').onclick = () => { sessionStorage.removeItem(PANEL_OPEN); pagePanel(); };
     $('#panelPass').onclick = () => {
       const s = sheet(`<div class="sheet-head"><b>🔑 Şifreyi değiştir</b></div><form id="passForm">
@@ -2610,13 +3009,416 @@
     };
   }
 
+  /* ---------- Sosyal (js/data/social.js) ----------
+   * Seviye / VIP (toplam harcamadan), hediye efekti, sesli odalar, canlı yayın, sıralama, etkinlik, ziyaretçiler.
+   * Odalar ve yayınlar saat başı değişir (hourKey); diğer kullanıcılar (FAKE_USERS) sadece görünümdür, durumu etkilemez. */
+  const fx = (s, x) => s.replace(/\{(\w+)\}/g, (m, k) => (k in x ? x[k] : m));
+  const hourKey = () => Math.floor(Date.now() / 3600e3);
+  const userName = () => state.user.name || 'Sen';
+  const totalSpent = () => Object.values(state.spentBy).reduce((a, b) => a + b, 0);
+  function userLv() {
+    const s = totalSpent(), lv = Math.max(0, LEVELS.findLastIndex(x => s >= x)), next = LEVELS[lv + 1];
+    return { lv, s, next, prog: next ? (s - LEVELS[lv]) / (next - LEVELS[lv]) : 1, vip: [...VIP].reverse().find(v => lv >= v.lv) || null };
+  }
+  // Çerçeveler: açılan VIP çerçeveleri + hedefi tamamlanan etkinlik çerçeveleri
+  function frames() {
+    const u = userLv();
+    return [
+      ...VIP.filter(v => u.lv >= v.lv).map(v => ({ id: 'vip:' + v.lv, name: v.name, bg: v.frame })),
+      ...SEASONS.filter(s => (state.season[s.id] || 0) >= s.goal).map(s => ({ id: 'season:' + s.id, name: s.reward, bg: `linear-gradient(135deg,${s.color[0]},${s.color[1]})`, em: s.emoji }))
+    ];
+  }
+  const myFrame = () => { const f = frames(); return f.find(x => x.id === state.frame) || f.filter(x => x.id.startsWith('vip:')).pop() || null; };
+  function userAva(size, f = myFrame()) {
+    return `<div class="u-ava${f ? ' framed' : ''}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px${f ? `;--fr:${f.bg}` : ''}">${esc(userName()[0].toLocaleUpperCase('tr'))}${f && f.em ? `<i>${f.em}</i>` : ''}</div>`;
+  }
+  const fakeAva = (n, size) => `<div class="ava" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px;background:hsl(${hash(n) % 360},65%,60%)">${esc(n[0])}</div>`;
+  const lvBadge = () => { const u = userLv(); return `<span class="lv-badge">Lv${u.lv}</span>${u.vip ? `<span class="vip-badge" style="background:${u.vip.frame}">👑 ${u.vip.name}</span>` : ''}`; };
+
+  function levelCard() {
+    const u = userLv();
+    return `<div class="card lv-card">
+      <div class="lv-top">${userAva(64)}<div class="lv-who"><b${u.vip ? ` style="color:${u.vip.color}"` : ''}>${esc(userName())}</b><div>${lvBadge()}</div></div>
+        <button class="btn ghost" id="frameBtn">🖼️ Çerçeve</button></div>
+      <div class="bar light"><i style="width:${Math.round(u.prog * 100)}%"></i></div>
+      <small class="muted">${u.next ? `Lv${u.lv + 1} için ${fmt(u.next - u.s)} coin daha · toplam harcama ${fmt(u.s)}` : `En yüksek seviye · toplam harcama ${fmt(u.s)}`}</small>
+      <p class="hint">VIP olunca sohbet balonun ve odadaki ismin renklenir, çerçeve açılır:${VIP.map(v => ` <b style="color:${v.color}">${v.name}</b> Lv${v.lv}`).join(' ·')}</p>
+      <a class="btn ghost block" href="#/rank">🏆 Sıralama</a>
+    </div>`;
+  }
+
+  // ---------- Ziyaretçiler ----------
+  const visitRow = v => {
+    const c = byId(v.id);
+    return `<div class="v-row${v.fresh ? ' fresh' : ''}"><a href="#/p/${c.id}">${ava(c, 44, { unread: false })}</a>
+      <a class="info" href="#/p/${c.id}"><b>${esc(c.name)}</b><small>${VISIT_TEXT[v.kind]} · ${ago(v.t)}</small></a>
+      ${v.kind === 'hi' ? `<a class="btn sm" href="#/c/${c.id}">👋 Selam ver</a>` : ''}</div>`;
+  };
+  function visitsCard() {
+    const list = state.visits.filter(v => byId(v.id)), fresh = list.filter(v => v.fresh).length;
+    return `<div class="card" style="margin-bottom:12px"><div class="sec-title" style="margin-top:0">👀 Ziyaretçiler ${fresh ? `<span class="new-pill">${fresh} yeni</span>` : ''}</div>
+      ${list.length ? list.slice(0, 3).map(visitRow).join('') + `<button class="btn ghost block" id="visitsBtn" style="margin-top:8px">Tümünü gör (${list.length})</button>`
+        : '<div class="hint">Henüz kimse profiline bakmadı.</div>'}</div>`;
+  }
+  function bindMeSocial(redraw) {
+    $('#frameBtn').onclick = () => {
+      const list = frames(), cur = myFrame();
+      const s = sheet(`<div class="sheet-head"><b>🖼️ Çerçeve seç</b></div>
+        ${list.length ? `<div class="frame-grid">${list.map(f => `<button data-fr="${f.id}" class="${cur && cur.id === f.id ? 'on' : ''}">${userAva(56, f)}<small>${esc(f.name)}</small></button>`).join('')}</div>`
+          : '<p class="hint">Henüz çerçeven yok. VIP 1 (Lv2) olunca ya da bir etkinlik hedefini tamamlayınca açılır.</p>'}`);
+      s.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { state.frame = b.dataset.fr; save(); closeSheet(); redraw(); });
+    };
+    const vb = $('#visitsBtn');
+    if (vb) vb.onclick = () => {
+      const s = sheet(`<div class="sheet-head"><b>👀 Ziyaretçiler</b></div>${state.visits.filter(v => byId(v.id)).map(visitRow).join('')}`);
+      s.querySelectorAll('a').forEach(a => a.addEventListener('click', closeSheet));
+    };
+    // Sayfa görülünce yeniler okunmuş sayılır
+    if (state.visits.some(v => v.fresh)) { state.visits.forEach(v => { v.fresh = false; }); save(); updateBadge(); }
+  }
+  // 3–9 dakikada bir: biri profiline bakar, selam verir ya da (yakınlık 40+) takip eder
+  function visitTick() {
+    if (!state.ageOk || Date.now() < state.nextVisit) return;
+    const first = !state.nextVisit;
+    state.nextVisit = Date.now() + (3 + Math.random() * 6) * 60000;
+    const pool = CHARACTERS.filter(c => awake(c) && c.id !== openChat && !(state.mem[c.id] || {}).minor);
+    if (first || !pool.length) return save();
+    const c = pick(pool);
+    const kind = followsMe(c) && !state.visits.some(v => v.id === c.id && v.kind === 'follow') ? 'follow' : Math.random() < .3 ? 'hi' : 'visit';
+    state.visits.unshift({ id: c.id, kind, t: Date.now(), fresh: true });
+    state.visits.length = Math.min(state.visits.length, 60);
+    save();
+    updateBadge();
+    toast(`${{ visit: '👀', hi: '👋', follow: '💗' }[kind]} ${c.name} ${VISIT_TEXT[kind]}`);
+  }
+
+  // ---------- Hediye efekti ----------
+  // GIFT_FX altı: emoji yağmuru. Üstü: tam ekran animasyon; 5000+ ayrıca üstte yayın şeridi
+  function giftFx(g, c, from = userName()) {
+    burst(g.emoji, g.cost >= GIFT_FX ? 22 : 10);
+    if (g.cost < GIFT_FX) return;
+    const tier = g.cost >= 25000 ? 3 : g.cost >= 5000 ? 2 : 1;
+    const el = document.createElement('div');
+    el.className = 'gfx t' + tier;
+    el.innerHTML = `<div class="gfx-glow"></div><div class="gfx-em">${g.emoji}</div>
+      <div class="gfx-txt"><b>${esc(from)}</b> → <b>${esc(c.name)}</b><span>${g.emoji} ${esc(g.name)} · 🪙 ${fmt(g.cost)}</span></div>`;
+    el.onclick = () => el.remove();
+    app.appendChild(el);
+    setTimeout(() => el.remove(), 2600 + tier * 600);
+    if (tier >= 2) marquee(`${from} → ${c.name}: ${g.emoji} ${g.name}!`);
+  }
+  function marquee(text) {
+    const el = document.createElement('div');
+    el.className = 'marquee';
+    el.innerHTML = `<span>📣 ${esc(text)}</span>`;
+    app.appendChild(el);
+    setTimeout(() => el.remove(), 7000);
+  }
+  // Diğer kullanıcıların hediyesi: çoğunlukla ucuz, nadiren büyük
+  function fakeGiftPick() {
+    const r = Math.random(), list = shopGifts();
+    const pool = list.filter(g => (r < .85 ? g.cost < 500 : r < .98 ? g.cost >= 500 && g.cost < GIFT_FX : g.cost >= GIFT_FX && g.cost <= 9000));
+    return pick(pool.length ? pool : list);
+  }
+  // Odada / yayında hediye: sohbete de yazılır (koleksiyon, bakım), tepkiyi sahne gösterir. Coin yetmezse null
+  function stageGift(c, g, where) {
+    if (!spend(c, g.cost, 'gift', g.id)) { noCoins(g.cost); return null; }
+    state.gifts[c.id] = (state.gifts[c.id] || 0) + 1;
+    const r = giftReact(c, g, false);
+    chat(c).push({ from: 'me', text: `${g.emoji} ${g.name} gönderdi · ${where}`, gift: g.id, t: Date.now(), seen: Date.now() });
+    save();
+    giftFx(g, c);
+    return r;
+  }
+  function stageGiftSheet(targets, onPick, sel = targets[0]) {
+    const s = sheet(`<div class="sheet-head"><b>🎁 Hediye gönder</b>${coinPill()}</div>
+      ${targets.length > 1 ? `<div class="to-row">${targets.map(c => `<button data-to="${c.id}" class="${c === sel ? 'on' : ''}">${ava(c, 40, { dot: false, unread: false })}<small>${esc(c.name)}</small></button>`).join('')}</div>` : ''}
+      <div class="gift-grid">${shopGifts().map(g => `<button data-g="${g.id}" class="${g.cost > state.coins ? 'poor' : ''}${g.season ? ' season' : ''}${g.cost >= GIFT_FX ? ' fx' : ''}"><span>${g.emoji}</span><b>${g.name}</b><small>🪙 ${fmt(g.cost)}</small></button>`).join('')}</div>`);
+    s.querySelectorAll('[data-to]').forEach(b => b.onclick = () => stageGiftSheet(targets, onPick, byId(b.dataset.to)));
+    s.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { closeSheet(); onPick(sel, giftOf(b.dataset.g)); });
+  }
+  // Sahne akışına satır ekler (oda ve yayın)
+  function feedLine(box, cls, text, who, color) {
+    box.insertAdjacentHTML('beforeend', `<div class="rl ${cls}">${who ? `<b${color ? ` style="color:${color}"` : ''}>${esc(who)}</b> ` : ''}${esc(text)}</div>`);
+    while (box.children.length > 40) box.firstElementChild.remove();
+    box.scrollTop = box.scrollHeight;
+  }
+  // Sayfa açık kaldıkça fn'i rastgele aralıklarla çalıştırır
+  function stageLoop(root, fn, min, max) {
+    const go = () => { if (!document.body.contains(root)) return; fn(); setTimeout(go, min + Math.random() * (max - min)); };
+    setTimeout(go, min);
+  }
+
+  // ---------- Etkinlik ----------
+  function seasonBanner() {
+    const s = seasonNow();
+    if (!s) return '';
+    const n = state.season[s.id] || 0;
+    return `<a class="banner wide" href="#/rank/event" style="background:linear-gradient(120deg,${s.color[0]},${s.color[1]})"><b>${s.emoji} ${s.name}</b>
+      <small>Etkinlik hediyeleri açık · ${n >= s.goal ? `🎉 ${s.reward} senin` : `${fmt(s.goal - n)} coin sonra ${s.reward}`}</small><span class="art">${s.emoji}</span></a>`;
+  }
+  function seasonSpan(s) {
+    const now = new Date(), y = now.getFullYear();
+    let a = new Date(y, s.from[0] - 1, s.from[1]);
+    if (a > now) a = new Date(y - 1, s.from[0] - 1, s.from[1]);
+    let b = new Date(a.getFullYear(), s.to[0] - 1, s.to[1] + 1);
+    if (b < a) b = new Date(a.getFullYear() + 1, s.to[0] - 1, s.to[1] + 1);
+    return [a.getTime(), b.getTime()];
+  }
+
+  // ---------- Canlı yayın ----------
+  // Saat başı uyanık karakterlerin yaklaşık dörtte biri yayında
+  const liveNow = () => CHARACTERS.filter(c => awake(c) && hash(c.id + ':l' + hourKey()) % 4 === 0);
+  const liveKind = c => (LIVE_KINDS.find(k => k.re.test(c.hobbies || '')) || { label: '💬 Sohbet ediyor' }).label;
+  const liveViewers = c => 40 + hash(c.id + hourKey()) % 900 + Math.floor(followers(c) / 50);
+  function liveStrip() {
+    const list = liveNow();
+    if (!list.length) return '';
+    return `<div class="sec-title">🔴 Canlı <small class="muted">${list.length} yayın</small></div>
+      <div class="live-strip">${list.map(c => `<a href="#/live/${c.id}">
+        <div class="ls-img" style="background:linear-gradient(135deg,${c.color[0]},${c.color[1]})">${profilePhoto(c) ? `<img src="${esc(profilePhoto(c))}" alt="" loading="lazy">` : ''}<em>CANLI</em><span>👁 ${kNum(liveViewers(c))}</span></div>
+        <b>${esc(c.name)}</b><small>${liveKind(c)}</small></a>`).join('')}</div>`;
+  }
+  function pageLive(c) {
+    if (!awake(c)) { toast(`😴 ${c.name} şu an yayında değil`); location.hash = '#/home'; return; }
+    const h = hash(c.id + ':g' + hourKey()), goal = 3000 + (h % 8) * 1000;
+    let prog = Math.round(goal * (.15 + (h % 40) / 100)), reached = false;
+    const goalG = [...shopGifts()].reverse().find(g => g.cost <= goal) || GIFTS[0];
+    const quick = ['lolipop', 'gul', 'kalp', 'ayicik'].map(giftOf).filter(Boolean);
+    const photo = profilePhoto(c);
+    view.innerHTML = `<div class="live">
+      <div class="live-bg" style="background:linear-gradient(160deg,${c.color[0]},${c.color[1]})">${photo ? `<img src="${esc(photo)}" alt="">` : ''}</div>
+      <div class="live-top">
+        <a class="lt-who" href="#/p/${c.id}">${ava(c, 40, { dot: false, unread: false })}<span><b>${esc(c.name)}</b><small>${liveKind(c)}</small></span></a>
+        <button class="lv-follow" id="lvFollow">${state.follows[c.id] ? '💗' : '+ Takip'}</button>
+        <span class="lv-tag">CANLI</span><span class="lv-view">👁 <i id="lvView">${liveViewers(c)}</i></span>
+        <a class="lv-x" href="#/home" aria-label="Çık">✕</a>
+      </div>
+      <div class="lv-goal"><span>🎯 ${goalG.emoji}</span><div class="bar"><i id="lvBar"></i></div><b id="lvGoal"></b></div>
+      <div class="lv-feed" id="lvFeed"></div>
+      <div class="lv-bottom">
+        <form class="lv-form" id="lvForm"><input id="lvInput" placeholder="Yorum yaz…" maxlength="200" autocomplete="off"><button class="send-btn" type="submit">${ICON_SEND}</button></form>
+        <div class="lv-quick">${quick.map(g => `<button data-q="${g.id}">${g.emoji}<small>${g.cost}</small></button>`).join('')}<button id="lvGift" class="lv-more">🎁</button></div>
+      </div>
+    </div>`;
+    const root = view.querySelector('.live'), feed = $('#lvFeed'), u = userLv();
+    const line = (cls, text, who, color) => feedLine(feed, cls, text, who, color);
+    const host = text => line('host', text, c.name);
+    const drawGoal = () => {
+      $('#lvBar').style.width = Math.min(100, prog / goal * 100) + '%';
+      $('#lvGoal').textContent = `${fmt(Math.min(prog, goal))} / ${fmt(goal)}`;
+      if (!reached && prog >= goal) { reached = true; host(pick(LIVE_LINES.goal)); burst('🎉', 24); }
+    };
+    drawGoal();
+    line('sys', `${c.name} yayında · ${liveKind(c)}`);
+    host(pick(LIVE_LINES.talk));
+    $('#lvFollow').onclick = () => {
+      state.follows[c.id] = !state.follows[c.id];
+      if (state.follows[c.id]) { moodShift(c, .03); host(`${userName()} takip ettiğin için teşekkürler 💗`); }
+      save();
+      $('#lvFollow').textContent = state.follows[c.id] ? '💗' : '+ Takip';
+    };
+    const give = (_, g) => {
+      const r = stageGift(c, g, '🔴 Canlı yayın');
+      if (!r) return;
+      prog += g.cost;
+      line('gift', `${g.emoji} ${g.name} gönderdi`, userName(), u.vip && u.vip.color);
+      drawGoal();
+      setTimeout(() => { if (document.body.contains(root)) host(fx(pick(LIVE_LINES.thanks), { user: userName(), gift: `${g.emoji} ${g.name}` })); }, 1000);
+    };
+    view.querySelectorAll('[data-q]').forEach(b => b.onclick = () => give(c, giftOf(b.dataset.q)));
+    $('#lvGift').onclick = () => stageGiftSheet([c], give);
+    $('#lvForm').onsubmit = e => {
+      e.preventDefault();
+      const inp = $('#lvInput'), t = inp.value.trim();
+      if (!t) return;
+      inp.value = '';
+      line('me', t, userName(), u.vip && u.vip.color);
+      if (Math.random() < .6) setTimeout(() => { if (document.body.contains(root)) host(fx(pick(ROOM_REPLY), { user: userName() })); }, 1200 + Math.random() * 1800);
+    };
+    const view0 = $('#lvView');
+    stageLoop(root, () => {
+      const r = Math.random();
+      if (r < .55) line('fan', pick(FAKE_COMMENTS), pick(FAKE_USERS));
+      else if (r < .72) host(pick(LIVE_LINES.talk));
+      else if (r < .87) {
+        const g = fakeGiftPick(), who = pick(FAKE_USERS);
+        prog += g.cost;
+        line('gift', `${g.emoji} ${g.name} gönderdi`, who);
+        if (g.cost >= GIFT_FX) giftFx(g, c, who);
+        drawGoal();
+        if (Math.random() < .5) setTimeout(() => { if (document.body.contains(root)) host(fx(pick(LIVE_LINES.thanks), { user: who, gift: `${g.emoji} ${g.name}` })); }, 900);
+      } else view0.textContent = Math.max(5, +view0.textContent + Math.round((Math.random() - .35) * 12));
+    }, 1300, 2800);
+  }
+
+  // ---------- Sesli odalar ----------
+  // Uyanık karakterler saat başı odalara dağılır; ilk sıradaki oda sahibi (👑)
+  function roomCast(room) {
+    const i = ROOMS.indexOf(room), h = hourKey();
+    return CHARACTERS.filter(c => awake(c) && hash(c.id + ':r' + h) % ROOMS.length === i)
+      .sort((a, b) => hash(a.id + h) - hash(b.id + h)).slice(0, ROOM_SEATS - 1);
+  }
+  const roomListeners = room => 12 + hash(room.id + hourKey()) % 240 + roomCast(room).length * 9;
+  function pageRooms() {
+    const u = userLv();
+    view.innerHTML = `<div class="page-pad">
+      <div class="top-bar"><h1 class="h-title">🎙️ Sesli Odalar</h1>${coinPill()}</div>
+      <div class="room-list">${ROOMS.map(r => {
+        const cast = roomCast(r), locked = r.minLv && u.lv < r.minLv;
+        return `<a class="room-card${locked ? ' locked' : ''}" href="#/room/${r.id}" style="background:linear-gradient(135deg,${r.color[0]},${r.color[1]})">
+          <div class="rc-top"><b>${r.emoji} ${esc(r.name)}</b><span class="fee">${r.fee ? `🪙 ${fmt(r.fee)}` : 'Ücretsiz'}</span></div>
+          <small>${esc(r.topic)}</small>
+          <div class="rc-bottom"><div class="rc-avas">${cast.slice(0, 5).map(c => ava(c, 30, { dot: false, unread: false })).join('')}</div>
+            <span>${cast.length ? `🎙️ ${cast.length} · 👥 ${roomListeners(r)}` : '🌙 Boş'}</span></div>
+          ${locked ? `<em class="lock">🔒 Lv${r.minLv}</em>` : ''}</a>`;
+      }).join('')}</div>
+      <p class="hint">Odadakiler her saat değişir; uyuyanlar odaya gelmez. Premium odaların girişi 1 saat geçerlidir.</p></div>`;
+  }
+  function pageRoom(room) {
+    const cast = roomCast(room), u = userLv();
+    const back = () => { location.hash = '#/rooms'; };
+    if (room.minLv && u.lv < room.minLv) { toast(`🔒 ${room.name} için Lv${room.minLv} gerekli (sen Lv${u.lv})`); return back(); }
+    if (!cast.length) { toast(`🌙 ${room.name} şu an boş`); return back(); }
+    if (room.fee && !(state.roomPass[room.id] > Date.now())) {
+      if (state.coins < room.fee) return noCoins(room.fee);
+      if (!confirm(`${room.name} premium oda.\nGiriş: 🪙 ${fmt(room.fee)} ≈ ${msgWord(room.fee)} (1 saat geçerli)\nGirilsin mi?`)) return back();
+      spend(cast[0], room.fee, 'room');
+      state.roomPass[room.id] = Date.now() + 3600e3;
+      save();
+    }
+    const seats = Array.from({ length: ROOM_SEATS }, (_, i) => cast[i] || null);
+    let mySeat = -1;
+    view.innerHTML = `<div class="room" style="background:linear-gradient(180deg,${room.color[0]},#160d2c 70%)">
+      <div class="room-head"><a class="icon-btn" href="#/rooms">${ICON_BACK}</a>
+        <div class="rh-t"><b>${room.emoji} ${esc(room.name)}</b><small>${esc(room.topic)} · 👥 <i id="rmCount">${roomListeners(room)}</i></small></div>${coinPill()}</div>
+      <div class="seats" id="seats"></div>
+      <div class="room-feed" id="rmFeed"></div>
+      <form class="room-form" id="rmForm"><input id="rmInput" placeholder="Odaya yaz… (ücretsiz)" maxlength="200" autocomplete="off">
+        <button class="send-btn" type="submit">${ICON_SEND}</button><button type="button" class="rm-gift" id="rmGift">🎁</button></form>
+    </div>`;
+    const root = view.querySelector('.room'), seatsEl = $('#seats'), feed = $('#rmFeed'), cnt = $('#rmCount');
+    const line = (cls, text, who, color) => feedLine(feed, cls, text, who, color);
+    const people = () => seats.filter(Boolean);
+    const say = (c, text) => {
+      const b = seatsEl.querySelector(`[data-id="${c.id}"]`);
+      if (b) { b.classList.add('speak'); setTimeout(() => b.classList.remove('speak'), 1800); }
+      line('her', text, c.name);
+    };
+    const give = (c, g) => {
+      const r = stageGift(c, g, `🎙️ ${room.name}`);
+      if (!r) return;
+      line('gift', `→ ${c.name}: ${g.emoji} ${g.name}`, userName(), u.vip && u.vip.color);
+      setTimeout(() => { if (document.body.contains(root)) say(c, r.msg.text); }, 1200);
+    };
+    const seatMenu = c => {
+      const s = sheet(`<div class="sheet-head"><b>${esc(c.name)}</b></div><div class="menu-list">
+        <a href="#/p/${c.id}">👤 Profil</a><a href="#/c/${c.id}">💬 Mesaj</a><button data-a="gift">🎁 Hediye gönder</button></div>`);
+      s.querySelectorAll('a').forEach(a => a.addEventListener('click', closeSheet));
+      s.querySelector('[data-a]').onclick = () => stageGiftSheet(people(), give, c);
+    };
+    const drawSeats = () => {
+      seatsEl.innerHTML = seats.map((c, i) => {
+        if (i === mySeat) return `<button class="seat me" data-seat="${i}">${userAva(56)}<small${u.vip ? ` style="color:${u.vip.color}"` : ''}>${esc(userName())}</small></button>`;
+        if (!c) return `<button class="seat empty" data-seat="${i}"><span class="mic">🎙️</span><small>${mySeat < 0 ? 'Otur' : 'Boş'}</small></button>`;
+        return `<button class="seat" data-seat="${i}" data-id="${c.id}">${i === 0 ? '<i class="crown">👑</i>' : ''}${ava(c, 56, { dot: false, unread: false })}<small>${esc(c.name)}</small></button>`;
+      }).join('');
+      seatsEl.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => {
+        const i = +b.dataset.seat;
+        if (seats[i]) return seatMenu(seats[i]);
+        if (i === mySeat) { mySeat = -1; line('sys', `${userName()} koltuktan kalktı`); }
+        else if (mySeat < 0) { mySeat = i; line('sys', fx(pick(ROOM_JOIN), { user: userName() })); setTimeout(() => say(seats[0], `Sahne senin ${userName()} 🎙️ hadi bir şey söyle!`), 900); }
+        drawSeats();
+      });
+    };
+    drawSeats();
+    line('sys', `${room.emoji} ${room.name} · ${room.topic}`);
+    setTimeout(() => say(seats[0], `Hoş geldin ${userName()} 👋`), 600);
+    $('#rmGift').onclick = () => stageGiftSheet(people(), give);
+    $('#rmForm').onsubmit = e => {
+      e.preventDefault();
+      const inp = $('#rmInput'), t = inp.value.trim();
+      if (!t) return;
+      inp.value = '';
+      line('me', t, userName(), u.vip && u.vip.color);
+      const c = pick(people());
+      setTimeout(() => { if (document.body.contains(root)) say(c, fx(pick(ROOM_REPLY), { user: userName() })); }, 900 + Math.random() * 1600);
+    };
+    stageLoop(root, () => {
+      const r = Math.random(), c = pick(people()), o = people().filter(x => x !== c);
+      if (r < .5) say(c, fx(pick(ROOM_LINES[room.tone]), { name: o.length ? pick(o).name : userName(), user: userName() }));
+      else if (r < .75) line('fan', pick(FAKE_COMMENTS), pick(FAKE_USERS));
+      else if (r < .88) {
+        const g = fakeGiftPick(), who = pick(FAKE_USERS);
+        line('gift', `→ ${c.name}: ${g.emoji} ${g.name}`, who);
+        if (g.cost >= GIFT_FX) giftFx(g, c, who);
+      } else { line('sys', `${pick(FAKE_USERS)} odaya katıldı`); cnt.textContent = +cnt.textContent + 1; }
+    }, 2200, 4400);
+  }
+
+  // ---------- Sıralama ----------
+  // Senin harcaman gerçek (state.lab.log); diğer kullanıcılar ve karakterlerin taban değerleri dönem anahtarından üretilir ve dönem ilerledikçe artar
+  let rankTab = 'gonul', rankPer = 'gun';
+  function periodStart(per) {
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    if (per === 'hafta') d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return d.getTime();
+  }
+  function pageRank(sub) {
+    const s = seasonNow();
+    if (sub === 'event') rankTab = 'event';
+    if (rankTab === 'event' && !s) rankTab = 'gonul';
+    const ev = rankTab === 'event';
+    const [since, until] = ev ? seasonSpan(s) : [periodStart(rankPer), periodStart(rankPer) + (rankPer === 'gun' ? 1 : 7) * 864e5];
+    const prog = clamp((Date.now() - since) / (until - since), 0, 1), key = rankTab + rankPer + since;
+    const log = state.lab.log.filter(x => x.t >= since);
+    const r01 = k => (hash(key + k) % 1000) / 1000;
+    let rows;
+    if (rankTab === 'gonul') {
+      rows = CHARACTERS.map(c => {
+        const mine = log.filter(x => x.id === c.id && (x.kind === 'gift' || x.kind === 'rel')).reduce((a, x) => a + x.n, 0);
+        const base = Math.round(r01(c.id) ** 2 * (rankPer === 'gun' ? 30000 : 180000) * prog * (1 + Math.log10(1 + followers(c)) / 4));
+        return { ava: ava(c, 44, { unread: false }), name: c.name, n: base + mine, href: '#/p/' + c.id, sub: mine ? `senden 🪙 ${fmt(mine)}` : esc(c.city) };
+      });
+    } else {
+      const myN = ev ? state.season[s.id] || 0 : log.reduce((a, x) => a + x.n, 0);
+      const scale = ev ? 80000 : rankPer === 'gun' ? 40000 : 250000;
+      rows = FAKE_USERS.map(n => ({ ava: fakeAva(n, 44), name: n, n: Math.round(r01(n) ** 3 * scale * prog), sub: `<span class="lv-badge">Lv${2 + hash(n) % 7}</span>` }));
+      rows.push({ ava: userAva(44), name: userName(), n: myN, me: true, sub: lvBadge() });
+    }
+    rows.sort((a, b) => b.n - a.n);
+    const icon = rankTab === 'gonul' ? '💝' : '🪙', meI = rows.findIndex(r => r.me);
+    const rowHtml = (r, i) => `<${r.href ? `a href="${r.href}"` : 'div'} class="rk-row${r.me ? ' me' : ''}"><span class="rk-n">${i}</span>${r.ava}
+      <div class="info"><b>${esc(r.name)}</b><small>${r.sub}</small></div><span class="rk-v">${icon} ${kNum(r.n)}</span></${r.href ? 'a' : 'div'}>`;
+    const pod = (r, i) => r ? `<${r.href ? `a href="${r.href}"` : 'div'} class="pod p${i}"><i>${['🥇', '🥈', '🥉'][i - 1]}</i>${r.ava}<b>${esc(r.name)}</b><small>${icon} ${kNum(r.n)}</small></${r.href ? 'a' : 'div'}>` : '';
+    const tabs = [['gonul', '💝 Gönül'], ['zengin', '🪙 Zengin'], ...(s ? [['event', `${s.emoji} Etkinlik`]] : [])];
+    const evGifts = s ? GIFTS.filter(g => g.season === s.id) : [], evN = s ? state.season[s.id] || 0 : 0;
+    view.innerHTML = `<div class="page-pad">
+      <div class="top-bar"><a class="icon-btn" href="#/home" aria-label="Geri">${ICON_BACK}</a><h1 class="h-title">🏆 Sıralama</h1><span style="width:40px"></span></div>
+      <div class="tabs">${tabs.map(([k, t]) => `<button data-rt="${k}" class="${rankTab === k ? 'active' : ''}">${t}</button>`).join('')}</div>
+      ${ev ? `<div class="card ev-card" style="background:linear-gradient(120deg,${s.color[0]},${s.color[1]})"><b>${s.emoji} ${s.name}</b>
+          <small>${new Date(since).toLocaleDateString('tr', { day: 'numeric', month: 'long' })} – ${new Date(until - 1).toLocaleDateString('tr', { day: 'numeric', month: 'long' })} · etkinlik hediyelerine harcananlar sayılır</small>
+          <div class="ev-gifts">${evGifts.map(g => `<span>${g.emoji} ${esc(g.name)} · ${fmt(g.cost)}</span>`).join('')}</div>
+          <div class="bar"><i style="width:${Math.min(100, evN / s.goal * 100)}%"></i></div>
+          <small>${evN >= s.goal ? `🎉 ${s.reward} açıldı (Ben › Çerçeve)` : `${fmt(evN)} / ${fmt(s.goal)} · ödül: ${s.reward}`}</small></div>`
+        : `<div class="seg">${[['gun', 'Günlük'], ['hafta', 'Haftalık']].map(([k, t]) => `<button data-rp="${k}" class="${rankPer === k ? 'on' : ''}">${t}</button>`).join('')}</div>`}
+      <div class="podium">${pod(rows[1], 2)}${pod(rows[0], 1)}${pod(rows[2], 3)}</div>
+      <div class="rank-list">${rows.slice(3, 30).map((r, i) => rowHtml(r, i + 4)).join('')}</div>
+      ${meI >= 30 ? `<div class="rank-me">${rowHtml(rows[meI], meI + 1)}</div>` : ''}
+      <p class="hint">${rankTab === 'gonul' ? 'En çok hediye alan karakterler. Senin hediyelerin de sayılır.' : 'En çok coin harcayanlar. Sen de listedesin.'}</p>
+    </div>`;
+    view.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { rankTab = b.dataset.rt; pageRank(); });
+    view.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { rankPer = b.dataset.rp; pageRank(); });
+  }
+
   // ---------- Dış sayfalar (js/books.js: Kitaplık, Tüm Cevaplar) ----------
   const api = {
     esc, pick, cap, byId, ava, sheet, closeSheet, toast, cityLoc, profilePhoto, phCard, PH_STYLE,
-    STYLES, MOOD_PRESET, MSG_COST: () => msgCost(), COST, COIN_START, RECHARGE_PACKS, DECAY,
+    STYLES, MOOD_PRESET, MSG_COST: () => msgCost(), COST, REPLY_RULES, FALLBACK_RULES, COIN_START, RECHARGE_PACKS, DECAY,
     // Bir karakter için metni doldurur (kullanıcı adı yerine "Can" gibi örnek)
     fill: (s, c, x) => labRun(() => fill(s, c, x)),
     lines: (src, c) => lines(src, c),
+    stretch: (c, s) => stretch(c, s),
     simulate, fameOf, followers, giftsGot, kNum,
     // Deney sohbetinde bir mesajı dene
     labTry: (text, id) => { if (id) lab.id = id; lab.tryText = text; location.hash = '#/lab'; }
@@ -2634,9 +3436,14 @@
     if (CHARACTERS.filter(decayAff).length) save();
     const c = id && byId(id);
     const ext = window.BQ_PAGES && BQ_PAGES[page];
-    app.classList.toggle('no-nav', ['c', 'p', 'lab', 'fotolab', 'recharge', 'coins'].includes(page) || !!ext);
-    document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === (page === 'panel' ? 'me' : page)));
+    app.classList.toggle('no-nav', ['c', 'p', 'lab', 'fotolab', 'recharge', 'coins', 'room', 'live'].includes(page) || !!ext);
+    const tab = page === 'panel' ? 'me' : ['rooms', 'rank'].includes(page) ? 'home' : page;
+    document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
     if (page === 'c' && c) pageChat(c);
+    else if (page === 'rooms') pageRooms();
+    else if (page === 'room' && ROOMS.some(r => r.id === id)) pageRoom(ROOMS.find(r => r.id === id));
+    else if (page === 'live' && c) pageLive(c);
+    else if (page === 'rank') pageRank(id);
     else if (page === 'p' && c) pageProfile(c);
     else if (page === 'messages') pageMessages();
     else if (page === 'feed') pageFeed();
@@ -2668,7 +3475,7 @@
       }
       o = o || pick(OPENERS[tier]);
       if (o.ask) state.asked[c.id] = o.ask;
-      return { from: 'her', text: fill(o.t, c), opener: tier, ask: o.ask };
+      return { from: 'her', text: fill(o.str ? stretch(c, o.t) : o.t, c), opener: tier, ask: o.ask };
     }
     if (DAYPART[kind]) return { from: 'her', text: fill(pick(lines(DAYPART[kind].a, c)), c), ping: true, part: kind };
     if (kind === 'ignored') {
@@ -2763,7 +3570,7 @@
   wake();
   ageGate();
   if (state.ageOk && state.nextPing < Date.now()) state.nextPing = nextPingAt();
-  setInterval(() => { wake(); ping(); }, 10000);
+  setInterval(() => { wake(); ping(); visitTick(); }, 10000);
   setTimeout(() => $('#splash').classList.add('hide'), 500);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

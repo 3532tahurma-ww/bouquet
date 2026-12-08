@@ -18,7 +18,7 @@
   const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const sampleOf = t => CHARACTERS.find(c => c.style === t) || CHARACTERS[0];
-  const X = { act: 'Missionary', gift: 'Gül', x: '…' };
+  const X = { act: 'Missionary', gift: 'Gül', x: '…', cm: 21 };
 
   // Regex'i okunur anahtar kelimelere çevirir
   const kw = re => re.source
@@ -77,6 +77,10 @@
       steps: [{ inc: 'sabah' }, 'günaydın aşkım', 'sertleştim', 'kucağıma oturdun, zıplıyorsun', 'ahh daha sert'] },
     { id: 'anlatim', title: '✍️ Anlatarak', style: 'horny', aff: 60, desc: 'Olay sürerken ne yaptığını anlatırsın; karakter metnin hangi olaya uyduğunu anlayıp tepki verir, olaya geçer, kendisi gelir ve “boşalmak üzereyim” deyince yer söyler ya da “dayan” der.',
       steps: ['üstündeyim, içine girdim köklüyorum ah', 'bacaklarını omzuma alıp sonuna kadar giriyorum', 'daha sert köklüyorum', 'ağzına verdim emiyorsun', 'boşalmak üzereyim', 'boşalmak üzereyim', 'boşaldım'] },
+    { id: 'olcu', title: '📏 Ölçü ve yeni olaylar', style: 'horny', aff: 60, seed: 11, desc: 'Söylediğin uzunluk ve kalınlık hafızaya girer; içine girilen olaylarda, oralda ve göğüs arasında buna tepki verir (%30). Kalınsa acı biraz daha artar. Göğüs arasında göğüs bedenine göre ayrıca konuşur.',
+      steps: ['pipim 21 cm', 'pipim çok kalın', 'seni masaya yatırıp içine giriyorum', 'masada daha sert köklüyorum', 'göğüslerinin arasına alır mısın', 'göğüslerinin arasında gidip geliyorum'] },
+    { id: 'yorgun', title: '🥱 Yoruldu: sarılma ya da ikna', style: 'romantik', aff: 60, mood: { e: 12 }, desc: 'İçindeyken tekrar isteyince enerjisi bittiyse “yoruldum, sarılalım mı?” der. “Olur” dersen sarılırsınız ve sahne biter; “hadi, bir tur daha” dersen kişiliğine göre ikna olabilir.',
+      steps: ['içine boşaldım', 'tekrar içine boşalayım', 'hadi lütfen bir tur daha', 'olur aşkım'] },
     { id: 'gergin', title: '😠 Gerginken', style: 'notr', aff: 60, mood: { v: -.7 }, desc: 'Hakaret yakınlığı ve ruh halini düşürür; gergin karakter olayları reddeder, sohbete de soğuk cevap verir.',
       steps: ['aptal', 'arkandan giriyorum', 'bugün nasıl geçti'] }
   ];
@@ -100,6 +104,8 @@
     ['📩 Giriş mesajları', Object.values(OPENERS).flat().map(o => o.t)], ['❔ Onun sorusuna cevap', ASK_REPLY], ['🔔 Sessizlik ve günün saati', [PINGS, DAYPART]],
     ['💭 Sohbet, hitap, ruh hali', [SMALLTALK_FLAT, HITAP.a, MOOD_LINES]]
   ];
+  const BOOB_L = { kucuk: 'Küçük (A–B)', orta: 'Orta (C)', buyuk: 'Büyük (D–DD)' };
+  const SIZE_L = { long: 'Uzun (≥ 18 cm)', short: 'Kısa (< 14 cm)', thick: 'Kalın', thin: 'İnce' };
   const charName = c => `<a class="bk-link" href="#/kitap/karakter/${CHARACTERS.indexOf(c) + 1}">${esc(c.name)}</a>`;
 
   // =====================================================================
@@ -117,7 +123,7 @@
             ['📞 📹 Arama', `Sohbetin altından sesli (${A.COST.voice} coin/dk) ya da görüntülü (${A.COST.video} coin/dk) arama. ${link('bouquet', 4, 'Arama')}`],
             ['🪙 Yükleme', 'Coin bakiyesi, paketler, 👛 cüzdan ve Coin Geçmişi. Coin rozetine ya da Ben → Coin yükle\'ye bas.'],
             ['💬 Mesaj', 'Sohbetlerin. Karakterler sana kendiliğinden de yazar. ⋮ menüsünden sabitle (en fazla 4), sil, “Hakkımda bildikleri”.'],
-            ['📸 Akış', 'Karakterlerin paylaşımları. Beğeni yakınlığı +1 artırır, yorum sohbete düşer.'],
+            ['📸 Akış', 'Karakterlerin fotoğraflı paylaşımları ve her karakterin günde 2 <b>yazı gönderisi</b> (kişiliğine göre, Horny\'de erotik; her gün değişir). Beğeni yakınlığı +1 artırır, yorum sohbete düşer.'],
             ['👤 Ben', 'Adın, istatistikler, coin bakiyesi, hesap ve 🔒 Geliştirici paneli.'],
             ['🔒 Geliştirici paneli', 'Şifreli. Uygulamayı laboratuvara çeviren her şey burada: Deney, Fotoğraf Deneyi, Tüm Cevaplar, bu Kitaplık, komutlar, karakterlerin sevdiği / sevmediği olaylar ve yeni karakter üretme.'],
             ['🧪 Deney', 'Gerçek verilere dokunmayan test sohbeti (panelde).'],
@@ -285,6 +291,8 @@
           })) +
           h('Sahneler') + ev.scene.map(s => `<div class="scene-pv">${esc(A.fill(s, sampleOf('cesur'), X))}</div>`).join('') +
           note('Sahnelerde {name} karakterin adıyla değişir; burada örnek olarak ' + esc(sampleOf('cesur').name) + ' kullanıldı.') +
+          (ev.id === 'gogusarasi' ? h('🍒 Göğüs bedenine göre (%60)') + p('Olay başlarken ve her anlatımda karakterin göğüs bedenine göre ayrıca konuşur.') +
+            Object.entries(NARR.boobSize).map(([k, src]) => `<b>${BOOB_L[k]}</b>` + toneTable(src)).join('') : '') +
           h('Tepkiler') + p(`Ortak tepki havuzu: ${link('olay', EVENTS.length + 1, 'Olay tepkileri')}`)
         })),
         { title: '🗣️ Olay tepkileri', body: () =>
@@ -306,6 +314,15 @@
           ]) +
           note('Creampie\'den sonra karakter kendisi “içimde kal” ya da (çoğunlukla Horny) “bir daha doldur” diye teklif edebilir; “evet” dersen başlar.') +
           tryBtn('Üstündeyim, içine girdim') + tryBtn('içine boşaldım') + tryBtn(CP.kal.ex) + tryBtn(CP.tekrar.ex) + tryBtn(CP.cikar.ex) +
+          h('🥱 Yoruldu / yeter: sarılma ve ikna') +
+          p(`İçindeyken tekrar isteyince enerjisi bittiyse (Horny < 8, diğerleri < 15) ya da tur sınırı dolduysa durur ve sarılmayı teklif eder. Teklif <b>bir mesaj</b> geçerlidir:`) +
+          ul([
+            `<b>Sarılma:</b> “olur / tamam / evet” ya da ${kwHtml(CP.tekrar.rest.hugRe)} → sarılma sahnesi, sahne biter; yakınlık +3, duygu +0,15, enerji +10.`,
+            `<b>İkna:</b> ${kwHtml(CP.tekrar.rest.persuadeRe)} → ihtimal: ${TONES.map(t => `${TONE_ICON[t]} %${Math.round(CP.tekrar.rest.chance[t] * 100)}`).join(', ')}; her reddedişte −%${Math.round(CP.tekrar.rest.drop * 100)} (en az %5). İkna olursa enerji +${CP.tekrar.rest.energy} ve enerji / tur sınırına bakmadan bir tur daha (acı sınırı geçerli). Reddederse yakınlık −1, teklif açık kalır, yine deneyebilirsin. “Hadi” ikna sayılır, evet değil.`
+          ]) +
+          h('Yoruldu') + toneTable(CP.tekrar.tired) + h('Tur sınırı') + toneTable(CP.tekrar.stop) +
+          h('Sarılma') + CP.tekrar.rest.hugScene.map(s => `<div class="scene-pv">${esc(A.fill(s, sampleOf('romantik'), X))}</div>`).join('') + toneTable(CP.tekrar.rest.hugA) +
+          h('İkna oldu') + toneTable(CP.tekrar.rest.yes) + h('İkna olmadı') + toneTable(CP.tekrar.rest.no) + example('yorgun') +
           h('Turlar') + Object.values(CP.tekrar.rounds).flat().map(s => `<div class="scene-pv">${esc(A.fill(s, sampleOf('horny'), { ...X, n: 4 }))}</div>`).join('') +
           h('Çıkar: taşma') + CP.cikar.drip.map(s => `<div class="scene-pv">${esc(A.fill(s, sampleOf('horny'), X))}</div>`).join('') +
           h('Çıkar: dışarıda') + CP.cikar.out.map(s => `<div class="scene-pv">${esc(A.fill(s, sampleOf('horny'), X))}</div>`).join('') +
@@ -356,6 +373,12 @@
             h('🔎 Ayrıntılar') + p(`Anlatımda bu ayrıntılar geçerse karakter olaydan bağımsız ayrıca karşılık verir (%${NARR.actChance * 100}, en fazla bir tane); bazıları acı ekler.`) +
             tb(['Ayrıntı', 'Kelimeler', 'Acı'], NARR.acts.map(a => [a.label, kwHtml(a.re), a.pain ? '+' + a.pain : '—'])) +
             NARR.acts.map(a => `<b>${a.label}</b>` + toneTable(a.a)).join('') + tryBtn('saçlarını çekip arkandan köklüyorum') + tryBtn('kalçana şaplak atıyorum') +
+            h('📏 Ölçüye tepki') +
+            p(`Hafızada uzunluğun ya da kalınlığın varsa (${link('hafiza', 0, 'Hafıza')}), içine girilen olaylarda, oral, 69, handjob ve yüzüne sahnelerinde her anlatımda %${NARR.size.chance * 100} ihtimalle buna tepki verir; {cm} söylediğin sayıyla değişir. Kalınsa acı +2, 20 cm ve üstüyse +1 (her anlatımda, “yavaş” hariç, × katsayı). Göğüs arasında bunun yerine göğüs bedenine göre konuşur (${link('olay', EVENTS.findIndex(e => e.id === 'gogusarasi') + 1, 'Göğüs arası')}).`) +
+            Object.entries(SIZE_L).map(([k, l]) => `<b>${l}</b>` + toneTable(NARR.size[k])).join('') +
+            tryBtn('pipim 21 cm') + tryBtn('pipim çok kalın') + example('olcu') +
+            h('🆕 Yeni olayları dene') +
+            tryBtn('göğüslerinin arasında gidip geliyorum') + tryBtn('seni masaya yatırıp içine giriyorum') + tryBtn('yüzüme oturdun, yalıyorum') + tryBtn('iki parmağımı içine sokuyorum') +
             h('Sormadan başlayınca') + toneTable(NARR.start) + h('Davet ettiği olay başlayınca') + toneTable(NARR.go) +
             h('🔥 Haz ve onun gelmesi') +
             p(`Haz olayla başlar (20, sevdiği olaysa 30); her anlatım ve tempoda artar: sert +20, yavaş +8, diğer +14, sevdiği olayda +5. Haz ${NARR.climaxAt}'i geçince karakter %45 ihtimalle <b>kendisi gelir</b>; ardından (Horny'de daha az) <b>boşalmanı ister</b> ve yerini tercihine göre söyler.`) + toneTable(NARR.climax) +
@@ -419,14 +442,20 @@
           note(`Deney'de 📩 “O yazsın” ile dene. ${link('mesaj', 1, 'Giriş cümleleri')}`) },
         { title: '💬 Giriş cümleleri', body: () =>
           [['💞 Romantik', 'romantik'], ['🙂 Nötr', 'notr'], ['🔥 Erotik', 'erotik']].map(([t, k]) =>
-            h(t) + tb(['Cümle', 'Sorduğu'], OPENERS[k].map(o => [esc(o.t), o.ask ? `<span class="tag">${o.ask}</span>` : '—']))).join('') +
-          p(`“Sorduğu” olan cümlelerde sıradaki mesajın o soruya cevap sayılır. ${link('mesaj', 2, 'Onun soruları ve senin cevabın')}`) },
+            h(t) + tb(['Cümle', 'Sorduğu', 'Uzatılmış (🥰 / 😈)'], OPENERS[k].map(o => [esc(o.t), o.ask ? `<span class="tag">${o.ask}</span>` : '—',
+              o.str ? ['romantik', 'horny'].map(s => esc(A.stretch({ style: s }, o.t))).join('<br>') : '—']))).join('') +
+          p(`“Sorduğu” olan cümlelerde sıradaki mesajın o soruya cevap sayılır. ${link('mesaj', 2, 'Onun soruları ve senin cevabın')}`) +
+          note(`Uzatılmış sütunu olan cümlelerde, yazan karakterin kişiliğine göre son kelimenin son ünlüsü uzar: Romantik ${STRETCH.romantik}, Horny ${STRETCH.horny} harf (Horny son ünsüzü de ikiler). Nötr uzatmaz.`) },
         { title: '❔ Onun soruları ve senin cevabın', body: () =>
-          p('Giriş mesajında bir şey sorduysa, sıradaki mesajın önce bu soruya göre değerlendirilir (teklif cevabından sonra, olaylardan önce).') +
+          p('Giriş mesajında bir şey sorduysa, sıradaki mesajın önce bu soruya göre değerlendirilir (teklif cevabından sonra, olaylardan önce). <b>cm</b> ve <b>kalin</b> sohbet arasında da sorulur: adını, şehrini, yaşını ve mesleğini öğrendikten sonra önce uzunluğu, sonra kalınlığı sorar; cevabın hafızaya girer.') +
           tb(['Soru', 'Cevabın', 'Karşılığı'], [
             ['cm', 'bir sayı ≥ 18', ASK_REPLY.cm.big.map(esc).join('<br>')],
             ['cm', 'bir sayı < 18', ASK_REPLY.cm.small.map(esc).join('<br>')],
             ['cm', 'sayı yok (kısa)', ASK_REPLY.cm.none.map(esc).join('<br>')],
+            ['kalin', `${kwHtml(ASK_REPLY.kalin.kalinRe)} ya da çap ≥ 5 / çevre ≥ 15`, askLines(ASK_REPLY.kalin.kalin)],
+            ['kalin', `${kwHtml(ASK_REPLY.kalin.ortaRe)} ya da çap 3,5–5 / çevre 11–15`, askLines(ASK_REPLY.kalin.orta)],
+            ['kalin', `${kwHtml(ASK_REPLY.kalin.inceRe)} ya da daha küçük sayı`, askLines(ASK_REPLY.kalin.ince)],
+            ['kalin', 'söylemedi (kısa)', askLines(ASK_REPLY.kalin.none)],
             ['seks', 'evet / severim…', ASK_REPLY.seks.yes.map(esc).join('<br>')],
             ['seks', 'hayır / sevmem…', ASK_REPLY.seks.no.map(esc).join('<br>')],
             ['poz', 'bir olay adı (doggy…)', ASK_REPLY.poz.ev.map(esc).join('<br>') + ' + o olayı teklif eder'],
@@ -585,15 +614,18 @@
             ['Şehir', 'büyük şehir adı + “-lıyım / yaşıyorum / oturuyorum / -dayım”; şehrini sorduysa sadece şehir', tryBtn('İzmirliyim')],
             ['Ad', '“adım …”, “ismim …”; adını sorduysa tek kelime', tryBtn('adım Can')],
             ['Meslek', '“… olarak çalışıyorum”, “mesleğim …”; sorduysa en fazla 3 kelime', tryBtn('mühendis olarak çalışıyorum')],
+            ['Pipi uzunluğu', '“<i>N</i> cm / santim” (5–99; içinde “boy” geçmiyorsa); uzunluğunu sorduysa sadece sayı', tryBtn('pipim 21 cm')],
+            ['Pipi kalınlığı', '“pipim / aletim … kalın / orta / ince”; kalınlığını sorduysa kelime ya da sayı (≤ 7 çap, üstü çevre)', tryBtn('pipim çok kalın')],
             ['Sevdiği', '“… severim / seviyorum” (seni, onu, bunu hariç; en fazla 5)', tryBtn('kahve severim')]
           ]) +
+          note(`Uzunluk ve kalınlık sahnelerde kullanılır: ${link('olay', EVENTS.length + 4, 'Ölçüye tepki')}.`) +
           p('Öğrenince yakınlık +2. Mesajda “?” yoksa ve başka kural tutmadıysa öğrenme cevabı verir:') +
           tb(['Bilgi', 'Cevaplar'], Object.entries(ACK).map(([k, a]) => [k, a.map(s => `<div class="ln">${esc(s.replace('{x}', '…'))}</div>`).join('')])) },
         { title: '❔ Karakterin soruları', body: () =>
-          p('Olay dışındaki her cevaptan sonra <b>%35</b> ihtimalle, bilmediği bir bilgiyi sorar. Bir sonraki mesajın başka bir kurala uymuyorsa kısa cevabın da kabul edilir (“Sen nerelisin?” → “Bursa”).') +
-          tb(['Konu', 'Sorular'], Object.entries(ASK).map(([k, a]) => [k, a.map(s => `<div class="ln">${esc(s)}</div>`).join('')])) },
+          p('Olay dışındaki her cevaptan sonra <b>%35</b> ihtimalle, bilmediği bir bilgiyi sorar. Önce ad, şehir, yaş ve meslek; hepsini öğrenince sırayla <b>pipi uzunluğu</b> ve <b>kalınlığı</b> (kişiliğine göre: Romantik utanarak, Horny açıkça). Bir sonraki mesajın başka bir kurala uymuyorsa kısa cevabın da kabul edilir (“Sen nerelisin?” → “Bursa”, “Kaç cm?” → “19”).') +
+          tb(['Konu', 'Sorular'], Object.entries(ASK).map(([k, a]) => [k, (Array.isArray(a) ? a : Object.values(a).flat()).map(s => `<div class="ln">${esc(s)}</div>`).join('')])) },
         { title: '🔁 Hatırlama', body: () =>
-          p('“Beni hatırlıyor musun”, “hakkımda ne biliyorsun”, “beni tanıyor musun” → bildiklerini sayar: “Tabii hatırlıyorum: adın Can, 25 yaşındasın…”') +
+          p('“Beni hatırlıyor musun”, “hakkımda ne biliyorsun”, “beni tanıyor musun” → bildiklerini sayar: “Tabii hatırlıyorum: adın Can, 25 yaşındasın… pipin 21 cm ve kalın 😏”') +
           tryBtn('beni hatırlıyor musun') + h('Hiçbir şey bilmiyorsa') + RECALL_EMPTY.map(s => `<div class="ln">${esc(s)}</div>`).join('') },
         { title: '🔞 18 yaş engeli', body: () =>
           p('Bouquet 18 yaş altına hitap etmez: ilk açılışta 18 yaşından büyük olduğunu onaylaman istenir, bütün karakterler yetişkindir. Sohbette 18\'den küçük bir yaş söylersen o karakter kalıcı olarak (veriler sıfırlanana kadar) sadece şu cümleyi söyler, hiçbir olay çalışmaz ve sana kendiliğinden yazmaz:') +
@@ -799,73 +831,32 @@
   function buildRules() {
     const R = [];
     const anyRe = list => new RegExp(list.map(r => r.source).join('|'));
-    EVENTS.forEach((ev, i) => R.push({
-      cat: 'olay', icon: ev.emoji, name: ev.label + ' (anlatım)', trig: NARR.cues[ev.id] ? anyRe(NARR.cues[ev.id]) : undefined, ex: ev.act, book: ['olay', i + 1],
-      cond: c => (c ? `${c.name}: ${c.likes.includes(ev.id) ? 'sever' : c.dislikes.includes(ev.id) ? 'sevmez (isteksiz kabul)' : 'nötr'} · ` : '') + 'sadece anlatımla başlar · yakınlık şartı yok · davetsizse gergin/yorgunken red',
-      effect: 'yakınlık +3 (sevdiği +6), duygu +0,2, enerji −20; sahne anlattıkça sürer',
-      groups: [['🙈 Sormadan', NARR.start], ['😈 Davet ettiği', NARR.go], ['😕 Sevmediği', REACT.hate], ['🎬 Sahne', ev.scene], ['✍️ Anlatıma', NARR.react[ev.id] || NARR.react[NARR.group[ev.id]] || []]]
-    }));
-    EVENTS.forEach((ev, i) => R.push({
-      cat: 'olay', icon: '💬', name: ev.label + (NARR.self[ev.id] ? ' isteği (o başlatır)' : ' isteği (davet)'), trig: ev.re, ex: ev.say, book: ['olay', i + 1],
-      cond: () => 'açık istek ya da onun teklifine “evet”; gergin/yorgunsa red',
-      effect: NARR.self[ev.id] ? 'kendisi anlatıp başlatır · sahne anlattıkça sürer' : `olay başlamaz · yakınlık +1 · ${NARR.inviteTurns} mesaj davet`,
-      groups: NARR.self[ev.id] ? [['✍️ Onun anlatımı', NARR.self[ev.id]], ['😕 Sevmediği', REACT.hate], ['🎬 Sahne', ev.scene]] : [['✅ Kabul', REACT.accept], ['💕 Sevdiği', REACT.love], ['😕 Sevmediği', REACT.hate], ['👉 Davet', NARR.lead]]
-    }));
+    const N = NATURE, natC = c => c ? `${c.name}: ${N.exp[c.exp].label}, ${N.cum[c.cum].label.toLocaleLowerCase('tr')}, ${N.preg[c.preg].label.toLocaleLowerCase('tr')}, ${N.honest[c.honest].label.toLocaleLowerCase('tr')}` : '';
+    // Sohbet cevap kuralları: girdileri app.js'teki kural tablosundan (REPLY_RULES, FALLBACK_RULES) gelir
+    const h = { TONES, kw, anyRe, natC };
+    [...A.REPLY_RULES, ...A.FALLBACK_RULES].forEach(r => { if (r.doc) R.push(...r.doc(h)); });
+    // Tablo dışı: sahne ayrıntıları, kendiliğinden mesajlar, aramalar, akış, hediye, doğa
     NARR.acts.forEach(a => R.push({ cat: 'olay', icon: '🔎', name: 'Ayrıntı: ' + a.label, trig: a.re, cond: () => `anlatımda geçerse, %${NARR.actChance * 100}`, effect: a.pain ? `acı +${a.pain} × katsayı` : '—', groups: [['Tepki', a.a]], book: ['olay', EVENTS.length + 4] }));
-    R.push({ cat: 'olay', icon: '😠', name: 'Olay reddi (ruh hali)', cond: () => 'karakter gergin ya da yorgunsa', effect: '—', groups: [['Gergin', MOOD_LINES.evNeg], ['Yorgun', MOOD_LINES.evLow]], book: ['olay', EVENTS.length + 1] });
-    QUESTIONS.forEach((q, i) => R.push({
-      cat: 'soru', sub: q.cat, icon: Q_CATS[q.cat][0], name: `${i + 1}. ${q.name}`, trig: q.re, ex: q.ex,
-      cond: () => `${i + 1}. sırada; öncekiler tutmadıysa`, effect: q.aff ? `yakınlık ${q.aff > 0 ? '+' : ''}${q.aff}, duygu ${(q.aff / 25).toFixed(2)}` : '—',
-      groups: [['Cevap', q.a]], book: ['soru', Object.keys(Q_CATS).indexOf(q.cat) + 1]
-    }));
-    R.push({ cat: 'mesaj', icon: '💕', name: 'Hitap (aşkımmm, canım…)', trig: HITAP.re, ex: 'aşkımmm', cond: () => 'mesaj sadece bir hitapsa', effect: 'ardından teklif: ' + TONES.map(t => `${A.STYLES[t]} %${Math.round(HITAP.offer[t] * 100)}`).join(', '), groups: [['Karşılık', HITAP.a]], book: ['mesaj', 3] });
-    R.push({ cat: 'mesaj', icon: '🎯', name: 'Teklif', cond: () => 'sevmediği değil ve eşiği yakınlığa uygun bir olay; hitap, olumlu söz, “evet” cevabı ya da (Horny) olay sonrası', effect: '“evet” → olay başlar, “hayır” → vazgeçer', groups: [['Teklif', OFFER.ask], ['Horny tekrar', OFFER.again], ['Hayır deyince', OFFER.no]], ex: 'evet', book: ['mesaj', 4] });
     [['romantik', '💞'], ['notr', '🙂'], ['erotik', '🔥']].forEach(([k, ic]) => R.push({ cat: 'mesaj', icon: ic, name: 'Giriş mesajı · ' + k, cond: () => 'seninle hiç konuşmamış karakter yazınca; kademe kişiliğe göre', effect: 'soru varsa sıradaki cevabın ona göre değerlendirilir', groups: [['Cümleler', OPENERS[k].map(o => o.t + (o.ask ? ` [soru: ${o.ask}]` : ''))]], book: ['mesaj', 1] }));
-    R.push({ cat: 'mesaj', icon: '❔', name: 'Onun sorusuna cevabın', cond: () => 'giriş mesajında cm / seks / poz / yalnız / kahve sorduysa', effect: 'evet sonrası teklif edebilir', groups: [['cm ≥ 18', ASK_REPLY.cm.big], ['cm < 18', ASK_REPLY.cm.small], ['cm söylemedi', ASK_REPLY.cm.none], ['seks: evet', ASK_REPLY.seks.yes], ['seks: hayır', ASK_REPLY.seks.no], ['poz: olay', ASK_REPLY.poz.ev], ['poz: başka', ASK_REPLY.poz.none], ['yalnız: evet', ASK_REPLY.yalniz.yes], ['yalnız: hayır', ASK_REPLY.yalniz.no]], book: ['mesaj', 2] });
-    R.push({ cat: 'mesaj', icon: '❔', name: 'Giriş sorusu: fantezi', cond: () => 'giriş mesajında fantezini sorduysa', effect: 'olay kelimesi varsa onu teklif eder', groups: [['Olay söyledin', ASK_REPLY.fantezi.ev], ['Başka bir şey', ASK_REPLY.fantezi.none]], book: ['mesaj', 2] });
-    Object.entries(ASK_REPLY).filter(([, Q]) => Q && (Q.rules || Q.any)).forEach(([k, Q]) => R.push({
-      cat: 'mesaj', icon: '❔', name: 'Giriş sorusu: ' + k, trig: Q.rules && Q.rules[0].re,
-      cond: () => `giriş mesajında “${(Object.values(OPENERS).flat().find(o => o.ask === k) || {}).t || k}” dediyse, sıradaki mesajın`,
-      effect: [Q.aff && `yakınlık +${Q.aff}`, Q.offer && 'teklif: ' + Object.entries(Q.offer).map(([t, v]) => `${A.STYLES[t]} %${Math.round(v * 100)}`).join(', ')].filter(Boolean).join(' · ') || '—',
-      groups: [...(Q.rules || []).map(r => [kw(r.re).slice(0, 4).join(', '), r.a]), [Q.rules ? 'Başka bir cevap' : 'Herhangi bir cevap', Q.any]], book: ['mesaj', 2]
-    }));
     R.push({ cat: 'mesaj', icon: '🔔', name: 'Sessizlik mesajı', cond: () => 'sohbet 20 dk sessizse, 1–3 dk\'da bir', effect: '—', groups: [['Cümleler', PINGS]], book: ['mesaj', 5] });
     Object.values(DAYPART).forEach(d => R.push({ cat: 'mesaj', icon: d.icon, name: d.label, cond: () => d.when + ' (uyku saatine göre), günde bir kez, seninle konuşmuşsa', effect: 'cevapsız sayılır', groups: [['Cümleler', d.a]], book: ['mesaj', 6] }));
     R.push({ cat: 'mesaj', icon: '🙄', name: 'Cevapsız kalınca', cond: () => `kendiliğinden attığı ${IGNORED.after} mesaj cevapsızsa`, effect: 'yazmayı bırakır · yakınlık ' + TONES.map(t => `${A.STYLES[t]} ${IGNORED.aff[t]}`).join(', '), groups: [['Tepki (Nötr sessizce bırakır)', IGNORED.a], ['Sen yazınca', IGNORED.back]], book: ['mesaj', 7] });
     R.push({ cat: 'olay', icon: '🔊', name: 'İnleme, sesler ve fiiller', cond: () => 'olaylarda, tempoda ve azgın mesajlarda', effect: 'inlemek/inletmek, köklemek, sertleşmek; ah, oh, of, mmm', groups: SOUND_SRC().map(([t, src]) => [t, soundLines(src)]).filter(([, l]) => l.length), book: ['olay', EVENTS.length + 3] });
-    TEMPO.kinds.forEach(k => R.push({ cat: 'olay', icon: k.emoji, name: 'Tempo: ' + k.label, trig: k.re, ex: k.ex, cond: () => 'sahne sürerken, başka olay kelimesi yoksa', effect: `aynı olay sürer, sahne kutusu yok · yakınlık +1 (${A.STYLES[k.fav]} +2), enerji −5`, groups: [['Cevap (%50)', k.a], ['Kısa cümle (%50)', NARR.short]], book: ['olay', EVENTS.length + 2] }));
     const NB = ['olay', EVENTS.length + 4];
-    Object.entries(NARR.react).forEach(([g, src]) => R.push({ cat: 'olay', icon: '✍️', name: 'Anlatım: ' + ((EVENTS.find(e => e.id === g) || {}).label || Object.entries(NARR.group).filter(([id, x]) => x === g && !NARR.react[id]).map(([id]) => (EVENTS.find(e => e.id === id) || {}).label).join(', ')),
-      trig: NARR.cues[g] ? anyRe(NARR.cues[g]) : NARR.pen, cond: () => 'olay sürerken metin bu olaya uyarsa (başka olaya uyarsa o olay başlar)', effect: 'olay sürer · haz +14 (sert +20, yavaş +8) · içine girilen olaylarda acı', groups: [['Tepki', src], ['Sormadan başlayınca', NARR.start]], book: NB }));
     R.push({ cat: 'olay', icon: '🔥', name: 'Haz: o gelir', cond: () => `haz ≥ ${NARR.climaxAt}, %45`, effect: 'ardından (Horny\'de daha az) boşalmanı ister', groups: [['Gelir', NARR.climax]], book: NB });
-    R.push({ cat: 'olay', icon: '💦', name: 'Boşalmak üzereyim', trig: NARR.nearRe, ex: 'boşalmak üzereyim', cond: c => c ? `${c.name}: ${NATURE.cum[c.cum].label}${c.preg === 'korunuyor' ? ', korunuyor' : ''}` : 'olay sürerken', effect: 'acı yüksekse “bitir”; o gelmediyse bir kez “dayan” olabilir; yoksa tercihine göre yer söyler', groups: [['Dayan', NARR.hold], ['Acı yüksek', NARR.painGo], ['Fark etmez', NARR.anywhere], ...Object.entries(NATURE.cumLines.ask).map(([k, s]) => ['Yer: ' + k, s])], book: NB });
-    R.push({ cat: 'olay', icon: '💧', name: 'Boşaldım', trig: NARR.doneRe, ex: 'boşaldım', cond: () => 'olay sürerken; yer metinden, yoksa istediği yer', effect: 'içine → Creampie bitirişi · ağzına / üstüne → bitiriş sahnesi, tempo biter', groups: [['İstediği yer', NARR.pleased], ['Başka yer', NARR.other], ['İçine isterdi', NATURE.cumLines.wantedIn], ['🎬 Ağzına', NARR.outScene.agiz], ['🎬 Üstüne', NARR.outScene.ust]], book: NB });
-    R.push({ cat: 'sohbet', icon: '💭', name: 'Eşleşme yok', cond: () => 'hiçbir kural tutmazsa, sahne yokken', effect: 'yakınlık +1 · konu zincirinin sıradaki cümlesi; son adım olay teklifi', groups: [['Sohbet zincirleri', SMALLTALK_FLAT]], ex: 'bugün hava çok sıcak', book: ['soru', Object.keys(Q_CATS).length + 1] });
-    R.push({ cat: 'olay', icon: '🤝', name: 'Süreç: o sürdürür', cond: () => 'sahne sürerken anlatıma uymayan mesaj', effect: `kısa cümleyle sürdürür · haz artar, acı eklenmez · %${NARR.switchChance * 100} pozisyon teklifi, %${NARR.yourTurnChance * 100} “sıra sende”`, groups: [['Kısa cümle', NARR.short], ['Sıra sende', NARR.yourTurn], ['Pozisyon', NARR.switchAsk]], ex: 'çok güzelsin', book: NB });
     R.push({ cat: 'sistem', icon: '📞', name: 'Arama: açılış', cond: () => 'uyanıksa ve gergin değilse (görüntülüde yakınlık şartı)', effect: `sesli ${A.COST.voice}, görüntülü ${A.COST.video} coin/dk`, groups: [['Sesli', VCALL.hello], ['Görüntülü', VCALL.helloVideo], ['Hazır değil', VCALL.shy], ['Müsait değil', VCALL.busy]], book: ['bouquet', 4] });
     R.push({ cat: 'sistem', icon: '📹', name: 'Görüntülü: komut', trig: VCALL.showRe, ex: 'memelerini aç', cond: () => 'görüntülü aramada, tür kelimesiyle', effect: 'kare değişir · açıklık her 2 komutta artar · yakınlık +1', groups: [['Gösterir', VCALL.show], ['Henüz değil', VCALL.soft], ['Kapatınca', VCALL.bye]], book: ['bouquet', 4] });
-    R.push({ cat: 'olay', icon: '✋', name: 'Süreç: dur', trig: NARR.stopRe, ex: 'dur biraz', cond: () => 'sahne sürerken', effect: 'sahne biter', groups: [['Cevap', NARR.stopped]], book: NB });
+    R.push({ cat: 'olay', icon: '📏', name: 'Ölçüye tepki', ex: 'pipim 21 cm', cond: () => `hafızada uzunluk / kalınlık varsa; içine girilen olaylar, oral, 69, handjob, yüzüne; %${NARR.size.chance * 100}`, effect: 'kalınsa acı +2, ≥ 20 cm acı +1 (× katsayı)', groups: Object.entries(SIZE_L).map(([k, l]) => [l, NARR.size[k]]), book: NB });
+    R.push({ cat: 'olay', icon: '🍒', name: 'Göğüs arası: bedenine göre', cond: c => c ? `${c.name}: ${c.boob} cup` : 'göğüs arası sahnesinde, %60', effect: '—', groups: Object.entries(NARR.boobSize).map(([k, src]) => [BOOB_L[k], src]), book: ['olay', EVENTS.findIndex(e => e.id === 'gogusarasi') + 1] });
+    R.push({ cat: 'sistem', icon: '📝', name: 'Akış: yazı gönderileri', cond: () => 'her karakter günde 2, kişiliğine göre; her gün değişir', effect: 'beğeni yakınlık +1', groups: [['Gönderiler', TEXT_POSTS]], book: ['bouquet', 0] });
     R.push({ cat: 'mesaj', icon: '💞', name: 'Sevgi sözcüğü', cond: () => 'her cevapta, anlatım ve hitaplı cümleler hariç', effect: TONES.map(t => `${A.STYLES[t]} %${Math.round((PET_CHANCE[t] || 0) * 100)}`).join(', '), groups: [['Sözcükler', PETS]], book: ['mesaj', 3] });
     R.push({ cat: 'sohbet', icon: '👋', name: 'Karşılama (ilk mesaj)', cond: () => 'sohbet ilk açıldığında', effect: '—', groups: [['Karakterler', CHARACTERS.map(c => `${c.name}: ${c.greet}`)]], book: ['karakter', 0] });
-    R.push({ cat: 'ruh', icon: '😠', name: 'Gerginken sohbet', cond: () => 'duygu < −0,35 ve kural tutmadı', effect: '—', groups: [['Cümleler', MOOD_LINES.neg]], book: ['ruh', 2] });
-    R.push({ cat: 'ruh', icon: '🥱', name: 'Yorgunken sohbet', cond: () => 'enerji < 25 ve kural tutmadı', effect: 'yazma 1,6× yavaş', groups: [['Cümleler', MOOD_LINES.low]], book: ['ruh', 2] });
     R.push({ cat: 'ruh', icon: '☀️', name: 'Uyanma', cond: () => 'uyurken mesaj aldıysa, uyanınca', effect: 'ardından son mesaja cevap', groups: [['Cümleler', WAKE]], book: ['ruh', 1] });
     R.push({ cat: 'hediye', icon: '🎁', name: 'Hediye tepkisi', cond: () => 'hediye gönderilince (uyanıksa)', effect: 'yakınlık = puan × ton çarpanı, duygu +0,25, enerji +5', groups: [['Tepki', GIFT_REACT]], book: ['hediye', 1] });
-    R.push({ cat: 'hediye', icon: '💝', name: 'Hediye isteği', cond: () => 'eşleşmeyen mesajdan sonra, istekliliğe göre', effect: 'evet → bekler · hayır / gelmezse Çok istekli küser', groups: [['İster', GIFT_WISH.ask], ['Çok istekli ister', GIFT_WISH.askBig], ['Evet', GIFT_WISH.yes], ['Hayır', GIFT_WISH.no], ['Unuttun', GIFT_WISH.forgot], ['Küser', GIFT_WISH.sulk], ['Küsken', GIFT_WISH.sulking], ['Ucuz hediyeyle', GIFT_WISH.stillSulk], ['Barışır', GIFT_WISH.makeup], ['İstediği geldi', GIFT_WISH.got]], book: ['hediye', 2] });
-    R.push({ cat: 'hediye', icon: '📷', name: 'Fotoğraf isteği', trig: /(foto|resim|resm|selfie|nude|göster|bana at|at bana|yolla|gönder)/, ex: 'göğüslerini göster', cond: () => 'foto / resim / selfie ya da tür kelimesi + göster / at / yolla; seviye yakınlık ve kişiliğe göre', effect: 'anlatımlı fotoğraf · yakınlık +1', groups: [['Gönderir', PHOTO_TXT.lead.ask], ['Daha hafifini atar', PHOTO_TXT.lead.soft]], book: ['hediye', 3] });
-    Object.entries(ACK).forEach(([k, a]) => R.push({ cat: 'hafiza', icon: '🧠', name: 'Öğrenince: ' + k, cond: () => 'bilgi öğrendi ve mesajda “?” yok', effect: 'yakınlık +2', groups: [['Cevap', a]], ex: { name: 'adım Can', city: 'İzmirliyim', age: '25 yaşındayım', job: 'mühendis olarak çalışıyorum', like: 'kahve severim' }[k], book: ['hafiza', 0] }));
     R.push({ cat: 'hafiza', icon: '❔', name: 'Karakterin soruları', cond: () => 'olay dışı cevaptan sonra %35, bilmediği konu', effect: 'kısa cevabın da öğrenilir', groups: Object.entries(ASK).map(([k, a]) => [k, a]), book: ['hafiza', 1] });
-    R.push({ cat: 'hafiza', icon: '🔁', name: 'Hatırla', trig: /(hatırlıyor musun|hakkımda ne biliyorsun|beni tanıyor musun)/, ex: 'beni hatırlıyor musun', cond: () => '—', effect: 'bildiklerini sayar', groups: [['Hiçbir şey bilmiyorsa', RECALL_EMPTY]], book: ['hafiza', 2] });
-    const N = NATURE, Q = N.q, natC = c => c ? `${c.name}: ${N.exp[c.exp].label}, ${N.cum[c.cum].label.toLocaleLowerCase('tr')}, ${N.preg[c.preg].label.toLocaleLowerCase('tr')}, ${N.honest[c.honest].label.toLocaleLowerCase('tr')}` : '';
-    R.push({ cat: 'doga', icon: '🤰', name: 'Korunuyor musun / hamile misin', trig: Q.pregRe, ex: 'korunuyor musun?', cond: c => natC(c) || 'hamilelik tavrına göre', effect: '—', groups: [...Object.entries(N.pregLines.answer).map(([k, s]) => [k, s]), ['Hamileyse', N.pregLines.yes]], book: ['doga', 3] });
-    R.push({ cat: 'doga', icon: '🙏', name: 'İkna (hamile kal, korunmayı bırak)', trig: N.ikna.re, ex: 'hamile kalmanı istiyorum', cond: c => natC(c) || 'korunan karakter ikna edilebilir', effect: `%${Math.round(N.preg.korunuyor.ikna * 100)} + yakınlık/250 + deneme × %8 (Horny +%10) · olunca yakınlık +2, kalıcı`, groups: [['İkna oldu', N.ikna.yes], ['Henüz değil', N.ikna.no], ['Zaten istiyor', N.ikna.already], ['Umursamaz', N.ikna.careless], ['Zaten ikna', N.ikna.done]], book: ['doga', 3] });
-    R.push({ cat: 'doga', icon: '💦', name: 'Nereye boşalayım', trig: Q.cumRe, ex: 'nereye boşalayım?', cond: c => natC(c) || 'boşalma tercihine göre', effect: '—', groups: Object.entries(Q.cum), book: ['doga', 2] });
     R.push({ cat: 'doga', icon: '💦', name: 'İçine boşalınca', cond: c => natC(c) || 'Creampie / Anal creampie ve içindeyken her tur', effect: 'vajinalse hamile kalabilir (sahne bitince söyler)', groups: [['İçine isteyen', N.cumLines.happy], ['İstemeyen (kabul eder)', N.cumLines.reluctant], ['Korunan', N.cumLines.worried], ['İsteyen, olmadı', N.pregLines.hope], ['Hamile kaldı', N.pregLines.announce]], book: ['doga', 2] });
     R.push({ cat: 'doga', icon: '🔥', name: 'Yüksek tempoda bitiriş isteği', cond: c => natC(c) || '“daha sert” sonrası, acı düşükken', effect: 'içine: “evet” → Creampie · üstüne / ağzına: çıkarınca o sahne · içine isteyen çıkarılınca sitem', groups: [...Object.entries(N.cumLines.ask).map(([k, s]) => ['İster: ' + k, s]), ['Çıkarınca sitem', N.cumLines.wantedIn], ...Object.entries(N.cumLines.outScene).map(([k, s]) => ['🎬 ' + k, s])], book: ['doga', 2] });
     R.push({ cat: 'doga', icon: '🌸', name: 'Bakirenin ilk seferi', cond: c => c ? `${c.name}: ${c.exp === 'bakire' ? 'bakire' : 'bakire değil'}` : 'bakire, ilk penetrasyonlu olay', effect: 'acı +15, sonra az tecrübeli', groups: [['Cümle', N.first], ['🎬 Sahne', N.firstScene]], book: ['doga', 1] });
-    R.push({ cat: 'doga', icon: '🎓', name: 'Benden önce kaç kişiyle', trig: Q.beforeRe, ex: 'benden önce kaç kişiyle oldun?', cond: c => natC(c) || 'tecrübeye göre; yalancı küçültür', effect: '—', groups: N.expOrder.map(k => [N.exp[k].label, Q.before[k]]), book: ['doga', 1] });
-    R.push({ cat: 'doga', icon: '💔', name: 'Başkasıyla yattın mı', trig: Q.cheatRe, ex: 'başkasıyla yattın mı?', cond: c => natC(c) || 'aldattıysa dürüstlüğüne göre', effect: 'itirafta yakınlık −2', groups: [['İtiraf', Q.cheat.confess], ['Yalan', Q.cheat.lie], ['Aldatmadı', Q.cheat.none]], book: ['doga', 4] });
-    R.push({ cat: 'doga', icon: '🕵️', name: 'Ben yokken ne yaptın', trig: Q.absentRe, ex: 'ben yokken ne yaptın?', cond: c => natC(c) || 'söylemediği aldatma varsa', effect: '—', groups: [['İtiraf', Q.absent.confess], ['Örtbas', Q.absent.cover], ['Aldatmadıysa', Q.absent.normal]], book: ['doga', 4] });
     R.push({ cat: 'doga', icon: '💔', name: 'Sen yokken aldattı (kendiliğinden)', cond: c => c ? `${c.name}: aldatma %${Math.round(c.cheat * 100)}` : '45 dk+ sonra yazınca ya da sessizlik mesajı yerine', effect: 'dürüst itiraf eder, yalancı saklar', groups: [['İtiraf', N.confess]], book: ['doga', 4] });
     R.push({ cat: 'sistem', icon: '🔞', name: '18 yaş engeli', ex: '16 yaşındayım', cond: () => '18\'den küçük yaş söylendiyse (kalıcı)', effect: 'olaylar kapanır', groups: [['Cümle', [MINOR]]], book: ['hafiza', 3] });
     return R;

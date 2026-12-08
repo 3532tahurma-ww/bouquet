@@ -48,6 +48,24 @@ window.EVENTS = [
     ]
   },
   {
+    id: 'gogusarasi', label: 'Göğüs arası', emoji: '🍒',
+    re: /(göğüs ?arası|göğüslerinin arasına (al|koy|sok|sürt|gir)|memelerinin arasına|göğüslerinle (sık|sar|oyna|okşa)|titjob|titfuck|boobjob)/, say: 'Göğüslerinin arasına alır mısın?', act: 'Göğüslerinin arasında gidip geliyorum',
+    scene: [
+      '{name} önünde diz çöküp göğüslerini iki eliyle birleştiriyor; seni aralarına alıp yavaşça yukarı aşağı kaydırıyor. 🍒',
+      '{name} sütyenini çıkarıp atıyor, gülümsüyor: “Gel buraya…” Göğüslerinin arasında sıkışıyorsun, o da gözlerini senden ayırmıyor. 🔥',
+      '{name} göğüslerine biraz yağ döküp parlatıyor; seni aralarında kaydırırken ucunu dilinin ucuyla yakalıyor. 😈'
+    ]
+  },
+  {
+    id: 'mutfak', label: 'Mutfakta / masada', emoji: '🍽️',
+    re: /(mutfakta (yapalım|seviş|sikeyim|yap)|tezgah(a|ın üstünde)|masaya (yatır|otur|yasla|eğil)|masanın üstünde|masada (yapalım|seviş))/, say: 'Masada yapalım mı?', act: 'Seni masaya yatırıp içine giriyorum',
+    scene: [
+      'Tabaklar kenara itiliyor. {name} masanın kenarına oturup bacaklarını açıyor, seni beline çekiyor: “Burada… şimdi.” 🍽️',
+      '{name} mutfak tezgahına yaslanıyor; kalçası soğuk mermere değince irkiliyor, sonra gülüp sana uzanıyor. 🔥',
+      '{name} masaya yüzüstü eğiliyor, ellerini kenara tutunuyor. Masa her harekette gıcır gıcır sallanıyor… 😈'
+    ]
+  },
+  {
     id: 'emzirme', label: 'Emzirme', emoji: '🍈',
     re: /(emzir|(göğsünü|göğüslerini|memeni|memelerini|meme uç(un|lar)ını) em(eyim|ebilir|mek|sem|elim|\b))/, say: 'Beni emzirir misin?', act: 'Göğüslerini emiyorum',
     scene: [
@@ -131,6 +149,24 @@ window.EVENTS = [
     ]
   },
   {
+    id: 'yuzotur', label: 'Yüze oturma', emoji: '🪷', // cunni'den önce: "yüzüme otur" buraya düşer
+    re: /(facesit|yüzüme otur|yüzümün üstüne otur|yüzüme otursana|yüzüne oturayım|yüzüne otur)/, say: 'Yüzüme oturur musun?', act: 'Yüzüme oturdun, seni yalıyorum',
+    scene: [
+      '{name} gülerek üstüne çıkıyor, dizlerini başının iki yanına koyuyor ve yavaşça yüzüne iniyor: “Nefes alabiliyor musun? 😏” 🪷',
+      '{name} yatak başlığına tutunup yüzüne oturuyor; kalçası dilinde yavaş yavaş dalgalanıyor, inlemeleri odayı dolduruyor. 🔥',
+      '{name} kalçasını yüzüne bastırıyor, saçlarından tutup seni yönetiyor: “Tam orası… kıpırdama…” 💦'
+    ]
+  },
+  {
+    id: 'parmak', label: 'Parmaklama', emoji: '🤞',
+    re: /(parmakla(yayım|yalım|mak|rım|r mısın)|seni parmakla|parmağımı (sokayım|içine)|parmaklarımı (sokayım|içine)|fingering)/, say: 'Seni parmaklayayım mı?', act: 'İki parmağımı içine sokuyorum',
+    scene: [
+      '{name} bacaklarını aralayıp elini tutuyor, kendisi aşağı götürüyor: “Yavaş… önce dışarıdan…” Parmakların ıslaklığında kayıyor. 🤞',
+      '{name} sırtını göğsüne yaslıyor; parmakların içinde kıvrıldıkça kalçası titriyor, başını omzuna atıp inliyor. 🔥',
+      '{name} dudağını ısırıp parmaklarına doğru kalçasını oynatıyor: “Bir tane daha… ahh…” 💦'
+    ]
+  },
+  {
     id: 'cunni', label: 'Cunnilingus', emoji: '👅', // oral'dan önce: "sana oral yapayım" buraya düşer
     re: /(cunnilingus|cunni|yalayayım|yalamak istiyorum|seni yala|amını yala|sana oral (yapayım|yapacağım|yapmak|yaparım)|bacaklarının arasına (gireyim|gömüleyim))/, say: 'Seni yalayayım mı?', act: 'Bacaklarının arasına gömülüp seni yalıyorum',
     scene: [
@@ -190,14 +226,15 @@ window.TEMPO = {
   turns: 2,
   kinds: [
     { id: 'sert', label: 'Daha sert', emoji: '⚡', fav: 'horny', ex: 'daha sert', re: /(sert|hızlı|hızlan|şiddetli|güçlü|vahşi|kökle|inlet)/,
-      scene: ['Tempo artıyor. {name} sana daha sıkı tutunuyor, nefesi hızlanıyor… ⚡', '{name} tırnaklarını sırtına geçiriyor: “Durma!” Ritim gittikçe sertleşiyor. 🔥', '{name} her harekette daha yüksek inliyor: “Ahhh… ohhh… kökle beni!” 🔥'],
-      a: { romantik: ['Ay… biraz yavaş 🥺 ama tamam 💕', 'Dikkatli ol aşkım 🙈', 'Ahh… 🥺💕'], notr: ['Tamam.', 'Peki.', 'Of.'], horny: ['Evet! Daha sert 🥵', 'Tam böyle 😈 durma', 'İşte bunu bekliyordum 🔥', 'Ahhh! Kökle beni 🥵', 'Ohhh… inlet beni 😈'] } },
+      scene: ['Tempo artıyor. {name} sana daha sıkı tutunuyor, nefesi hızlanıyor… ⚡', '{name} tırnaklarını sırtına geçiriyor: “Durma!” Ritim gittikçe sertleşiyor. 🔥', '{name} her harekette daha yüksek inliyor: “Ahhh… ohhh… kökle beni!” 🔥',
+        'Şak şak şak… Odada sadece tenlerinizin sesi ve {name}’in inlemeleri var. 🔥', 'Yatak gıcır gıcır, kalçası şap şap… {name} yastığı ısırıyor. ⚡'],
+      a: { romantik: ['Ay… biraz yavaş 🥺 ama tamam 💕', 'Dikkatli ol aşkım 🙈', 'Ahh… 🥺💕', 'Şak şak… sesimiz duyulacak 🙈'], notr: ['Tamam.', 'Peki.', 'Of.', 'Şak şak. İyi.'], horny: ['Evet! Daha sert 🥵', 'Tam böyle 😈 durma', 'İşte bunu bekliyordum 🔥', 'Ahhh! Kökle beni 🥵', 'Ohhh… inlet beni 😈', 'Şak şak şak… evet böyle 🥵', 'Kalçama şap şap vur 😈', 'Yatak gıcır gıcır, durma 🔥'] } },
     { id: 'yavas', label: 'Yavaş', emoji: '🕯️', fav: 'romantik', ex: 'yavaş yavaş', re: /(yavaş|nazik|sakin ol|usulca|yumuşak)/,
       scene: ['Her şey yavaşlıyor. {name} gözlerini kapatıp her dokunuşu hissediyor… 🕯️', '{name} alnını alnına dayıyor; acele etmeden, nefes nefese… 💞'],
       a: { romantik: ['Böyle çok güzel 🥰💕', 'Hiç acele etmeyelim 🥺💞'], notr: ['İyi.', 'Böyle iyi.'], horny: ['Yavaş mı? Beni deli ediyorsun 😏', 'İşkence bu 🥵 ama hoşuma gidiyor', 'Ohhh… böyle yavaş yavaş inletiyorsun beni 🥵'] } },
     { id: 'devam', label: 'Devam', emoji: '🔁', fav: 'horny', ex: 'devam et', re: /(devam|durma|bitirme|bir daha|tekrar)/,
       scene: ['{name} seni bırakmıyor: “Daha bitmedi…” {act} bir tur daha sürüyor. 🔁', '{name} soluklanıp gülümsüyor, sonra yeniden sana sokuluyor… 🔥'],
-      a: { romantik: ['Seninle hiç bitmesin 🥺💕', 'Tamam ama sonra sarılacağız 🥰'], notr: ['Olur.', 'Tamam, devam.'], horny: ['Bitmesine izin vermem 😈', 'Daha yeni ısındım 🥵', 'Ahhh… durma, durma 🥵'] } }
+      a: { romantik: ['Seninle hiç bitmesin 🥺💕', 'Tamam ama sonra sarılacağız 🥰'], notr: ['Olur.', 'Tamam, devam.'], horny: ['Bitmesine izin vermem 😈', 'Daha yeni ısındım 🥵', 'Ahhh… durma, durma 🥵', 'Şak şak devam 😈'] } }
   ]
 };
 
@@ -214,11 +251,19 @@ window.NARR = {
       /(göğsünü|göğüslerini|memeni|memelerini|meme uç(un|lar)ını|uçlarını) (em|yal|ağz|ısır|dişl|çek|emer)/,
       /emziriyo|emzirirken|emzirdin|emzirmeye başla/, /göğsüne (gömül|sokul|yasla)/, /göğüslerinin arasına (gömül|yüz)/, /meme(n|ler)in? ağzım(a|da)/
     ],
+    // cunni'den önce: eşitlikte yüze oturma kazanır
+    yuzotur: [/(yüzüme|yüzümün üstüne) otur/, /yüzüme (bastır|sürt|in)/, /yüzümde (oturuyo|sürtün|kıvran|dalgalan)/, /kalçan yüzüm/, /facesit/],
     cunni: [
       /(amını|klitorisini|klitorisine|vajinanı|dudaklarını aşağıda|bacak arasını|seni aşağıda) (yal|em|öp)/,
       /yalıyo(r)?um|yaladım|yalıcam|yalayacağım/, /dilimi (içine|sok|gezdir|bastır|dolaştır)/, /dilimle/,
-      /bacaklarının arasına (gömül|eğil|in|diz çök|yüz)/, /klitoris/, /(yüzüme|yüzümün üstüne) otur/, /suyunu (içiyorum|tadıyorum)/
+      /bacaklarının arasına (gömül|eğil|in|diz çök|yüz)/, /klitoris(?!ini (ov|okşa|daire))/, /suyunu (içiyorum|tadıyorum)/
     ],
+    parmak: [
+      /parmak(larım|ımı|larımı)? (içine|içinde|içinden)/, /parmaklıyo(r)?um|parmakladım|parmaklıcam|parmaklayacağım/, /parmağımı (sokuyo|soktum|kaydır|kıvır)/,
+      /parmaklarımı (sokuyo|soktum|kaydır|kıvır)/, /(iki|üç) parmağ/, /klitorisini (ov|okşa|daire)/, /parmaklarım(la)? (oyna|ov|aç|ıslan)/
+    ],
+    gogusarasi: [/göğüslerinin arası/, /memelerinin arası/, /göğüslerini (sıkıştır|birleştir)/, /göğüslerinin arasında/, /göğüslerine sürt/, /göğüs arası/],
+    mutfak: [/mutfak/, /tezgah/, /masa(ya|nın|da|yı)/, /buzdolab/, /mermer/],
     anal: [
       /(götüne|kıçına|popona|anüsüne|arka deliğine)( \S+)? (gir|sok|kökl|zorla|it|bastır|dayad|dayıyo)/,
       /götünü (sik|kökl|aç|zorla|doldur)/, /arka deliğ/, /anal(ine)? (gir|sok)/, /götün(ü)? (sıkıyor|sıkı)/
@@ -252,13 +297,14 @@ window.NARR = {
   pen: /(içine (gir|sok|kay|yerleş|dal)|(gir|sok|dal)\S* içine|içindeyim|sokuyo(r)?um|soktum|köklüyo(r)?um|kökledim|kökleyeceğim|gidip geliyo|sikiyo(r)?um|siktim|sikicem|pompalıyo|pompaladım|vuruyo(r)?um|sonuna kadar|derinlere|ucunu dayıyo|ucunu dayadım)/,
   // Olay → tepki grubu (tepki önce olayın kendisinde aranır, yoksa grupta)
   group: { missionary: 'pen', doggy: 'pen', kucak: 'pen', dus: 'pen', creampie: 'pen', analcp: 'anal', anal: 'anal', oral: 'oral', altmisdokuz: 'oral', yuz: 'oral',
-    handjob: 'hand', emzirme: 'emzirme', cunni: 'cunni', opusme: 'opusme', sarilma: 'opusme' },
+    handjob: 'hand', emzirme: 'emzirme', cunni: 'cunni', opusme: 'opusme', sarilma: 'opusme',
+    yuzotur: 'cunni', parmak: 'parmak', gogusarasi: 'gogusarasi', mutfak: 'pen' },
   // Anlatıma tepkisi (olay sürerken)
   react: {
     pen: {
       romantik: ['Ahh… seni içimde hissediyorum 🥺💕', 'Mmm… böyle… hiç durma 💞', 'Gözlerime bak… ahh 🥺', 'Sımsıkı sarıl bana… ahh 💕'],
       notr: ['Ah.', 'Mm. İyi.', 'Devam.', 'Hı… böyle.'],
-      horny: ['Ahhh evet! Kökle beni 🥵', 'Daha derin… ohhh 😈', 'Tam orası… durma sakın 🥵', 'Beni parçala 🔥', 'Doldur beni… ahh 🥵']
+      horny: ['Ahhh evet! Kökle beni 🥵', 'Daha derin… ohhh 😈', 'Tam orası… durma sakın 🥵', 'Beni parçala 🔥', 'Doldur beni… ahh 🥵', 'Şak şak şak… bu ses delirtiyor beni 🥵', 'Şap şap… her vuruşta inliyorum 😈']
     },
     missionary: {
       romantik: ['Gözlerin… ahh, hiç kapatma 🥺💕', 'Bacaklarımı beline doluyorum… 💞', 'Üstümde olman çok güzel 🥰'],
@@ -268,12 +314,12 @@ window.NARR = {
     doggy: {
       romantik: ['Ahh… arkadan çok derin 🥺', 'Belimi tut… ahh 💕'],
       notr: ['Ah. Derin.', 'Tut beni.'],
-      horny: ['Kalçama vur… ahhh 😈', 'Saçımı çek, daha sert 🥵', 'Yastığa gömülüyorum… kökle 🔥']
+      horny: ['Kalçama vur… ahhh 😈', 'Saçımı çek, daha sert 🥵', 'Yastığa gömülüyorum… kökle 🔥', 'Şap şap… kalçam kıpkırmızı oldu 🥵', 'Şak şak şak… arkadan bu ses 😈']
     },
     kucak: {
       romantik: ['Kucağında sallanıyorum… 🥺💕', 'Boynuna sarıldım… ahh'],
       notr: ['Ritmi ben tutuyorum.', 'Ah. Böyle.'],
-      horny: ['Üstünde zıplıyorum, bak bana 😈', 'Sürmeyi ben yaparım 🥵', 'Kalçamı tut, indir beni 🔥']
+      horny: ['Üstünde zıplıyorum, bak bana 😈', 'Sürmeyi ben yaparım 🥵', 'Kalçamı tut, indir beni 🔥', 'Hop hop… şap şap… durmuyorum 😈']
     },
     dus: {
       romantik: ['Su üstümüzden akıyor… ahh 🥺', 'Kayacağım, tut beni 🙈'],
@@ -314,6 +360,68 @@ window.NARR = {
       romantik: ['Mmm… 💋💕', 'Dudakların çok yumuşak 🥺', 'Nefesim kesiliyor… 💞'],
       notr: ['Mm.', 'İyi.'],
       horny: ['Dudağımı ısır 😈', 'Öpüşmen bile azdırıyor beni 🥵', 'Dilini ver bana 😏']
+    },
+    mutfak: {
+      romantik: ['Masa sallanıyor… 🙈 tabaklar düşecek', 'Burada olmaz diyecektim ama… ahh 🥺💕', 'Tezgah soğuk ama sen çok sıcaksın 💞'],
+      notr: ['Masa gıcırdıyor.', 'Ah. Tutun bana.', 'Burası da olur.'],
+      horny: ['Masaya bastır beni 🥵', 'Şak şak… masa gıcır gıcır 😈', 'Tezgahta kökle beni, durma 🔥', 'Yemek soğusun, sen devam et 😈']
+    },
+    yuzotur: {
+      romantik: ['Ağırlık yapıyor muyum? 🙈 ahh…', 'Dilin… ohh, kalkamıyorum 🥺💕', 'Utanıyorum ama çok güzel… 🙈'],
+      notr: ['Nefes al. Devam.', 'Ah. Orası.', 'Kıpırdama.'],
+      horny: ['Yüzüne iyice oturuyorum 😈 nefes almak yok', 'Kalçamı dilinde sürtüyorum… ahhh 🥵', 'Bütün suyumu iç 💦', 'Saçından tutup yönetiyorum seni 😈']
+    },
+    parmak: {
+      romantik: ['Ahh… parmakların… 🙈💕', 'Yavaş… böyle… 🥺', 'Kalbim küt küt atıyor 💞'],
+      notr: ['Biraz yukarı.', 'Ah. Orası.', 'Mm. Devam.'],
+      horny: ['Bir parmak daha 😈', 'Şap şap… sırılsıklamım 🥵', 'Kıvır parmaklarını… tam orası 🔥', 'Daha hızlı, durma 💦']
+    },
+    gogusarasi: {
+      romantik: ['Böyle mi? 🙈 hoşuna gidiyor mu?', 'Gözlerine bakıyorum… 🥺💕', 'Sıcacıksın aralarında 💞'],
+      notr: ['Böyle mi?', 'Sıkıyorum.', 'Hm. İyi.'],
+      horny: ['Göğüslerimi sik 😈', 'Ucunu her çıktığında yalıyorum 🥵', 'Sıkıştırıyorum… kaçamazsın 🔥']
+    }
+  },
+  // Söylediğin uzunluk (cm ≥ 18 uzun, < 14 kısa) ve kalınlığa tepki: içine girilen olaylar, oral, handjob, göğüs arası. {cm}
+  size: {
+    chance: .3,
+    long: {
+      romantik: ['{cm} cm… çok derin 🥺 yavaş olur mu?', 'Hepsini alamıyorum galiba 🙈💕'],
+      notr: ['{cm} cm. Hissediyorum.', 'Uzun. Yavaş.'],
+      horny: ['{cm} cm’in hepsini istiyorum 🥵', 'Ohhh… bu kadar derine kimse girmemişti 😈', 'Sonuna kadar… {cm} cm, ahhh 🔥']
+    },
+    short: {
+      romantik: ['Tam bana göre 🥰', 'Böyle çok güzel 💕'],
+      notr: ['İyi. Rahat.', 'Böyle iyi.'],
+      horny: ['Hızlı hızlı, durma 😈', 'Boyu değil, nasıl kullandığın 😏 ve çok iyi kullanıyorsun']
+    },
+    thick: {
+      romantik: ['Çok kalınsın… beni zorluyorsun 😣💕', 'Geriliyorum… ama güzel 🥺'],
+      notr: ['Kalın. Yavaş.', 'Zorluyor.'],
+      horny: ['Kalınlığın beni ikiye ayırıyor 🥵', 'Ohhh… sonuna kadar geriliyorum 😈', 'Elime bile sığmıyordun 🔥']
+    },
+    thin: {
+      romantik: ['Kolayca kayıyor 🙈💕'],
+      notr: ['Rahat.'],
+      horny: ['Daha derine 😈 rahat rahat giriyor']
+    }
+  },
+  // Göğüs arası: göğüs bedenine göre (A–B küçük, C orta, D–DD büyük)
+  boobSize: {
+    kucuk: {
+      romantik: ['Küçükler biliyorum 🙈 ama elimle bastırıyorum, olur mu?', 'Ancak bu kadar sığdırabiliyorum 🥺 yine de güzel mi?'],
+      notr: ['Küçük. Elimle yardım ediyorum.', 'Pek sarmıyor ama idare.'],
+      horny: ['Küçük ama sıkı 😈 ellerimle sıkıştırıyorum', 'Sığmıyorsun ama ucunu dilimle yakalıyorum 🥵']
+    },
+    orta: {
+      romantik: ['Tam sarıyor seni 🥰', 'Avuçlarımla sıkıştırınca tam kayboluyorsun 🙈'],
+      notr: ['Tam oturdu.', 'İyi sarıyor.'],
+      horny: ['Tam kıvamında sarıyor seni 😈', 'Aralarında kayboldun 🥵 sadece ucun çıkıyor']
+    },
+    buyuk: {
+      romantik: ['Seni tamamen sardım 🙈 görünmüyorsun bile', 'Bu kadar büyük olmaları ilk kez işe yaradı 🥺💕'],
+      notr: ['Tamamen sardım.', 'Görünmüyorsun.'],
+      horny: ['{boob} cup… seni tamamen yuttular 😈', 'Ağır, yumuşak, sımsıkı 🥵 şap şap çarpıyorlar', 'Kayboldun aralarında, hiç çıkma 🔥']
     }
   },
   // Haz yüksekken (≥ hot) tepki: bitişe yakın
@@ -322,7 +430,7 @@ window.NARR = {
   short: {
     romantik: ['Mmm… çok güzel 🥺', 'Ahh aşkım 💕', 'Böyle devam et 🥺', 'Çok iyi geliyor 💞', 'Durma lütfen 🙈', 'Ahh… seni seviyorum 💕', 'Yavaş yavaş… evet 🥺', 'Mmm aşkım 💞', 'Ahhh 🙈💕', 'Çok güzelsin… devam 🥺'],
     notr: ['Mm. Güzel.', 'Devam.', 'Ahh… iyi.', 'Evet, böyle.', 'Durma.', 'Mmm.', 'İyi geliyor.', 'Ah… evet.', 'Aynen böyle.', 'Ahh.'],
-    horny: ['Ahhh çok iyisinn 🥵', 'Evet sokmaya devam ett 😈', 'Daha sert 🥵', 'Ahhh durmaa 😈', 'Mmm evet evet 🥵', 'Çok iyii ahhh 💦', 'Sonuna kadar 😈', 'Ahh bayılıyorum 🥵', 'Devam et devam 💦', 'Ohhh evett 😈']
+    horny: ['Ahhh çok iyisinn 🥵', 'Evet sokmaya devam ett 😈', 'Daha sert 🥵', 'Ahhh durmaa 😈', 'Mmm evet evet 🥵', 'Çok iyii ahhh 💦', 'Sonuna kadar 😈', 'Ahh bayılıyorum 🥵', 'Devam et devam 💦', 'Ohhh evett 😈', 'Şak şak şak 🥵', 'Şap şap… ahhh 😈', 'Gıcır gıcır yatak 🔥']
   },
   hotReact: {
     romantik: ['Ahh… çok yaklaştım 🥺💕', 'Bırakma beni… ahh 😭💕'],
@@ -433,6 +541,26 @@ window.NARR = {
       romantik: ['Elimi yavaşça aşağı kaydırıp seni okşamaya başlıyorum 🙈'],
       notr: ['Elimle tutup okşuyorum.'],
       horny: ['Seni sıkıca kavrayıp hızlı hızlı okşamaya başlıyorum 😈']
+    },
+    gogusarasi: {
+      romantik: ['Önünde diz çöküp göğüslerimi açıyorum, seni aralarına alıyorum 🙈💕'],
+      notr: ['Göğüslerimi birleştirip seni aralarına alıyorum.'],
+      horny: ['Göğüslerimi tükürükle ıslatıp seni aralarına sıkıştırıyorum 😈']
+    },
+    mutfak: {
+      romantik: ['Masanın kenarına oturup seni bacaklarımın arasına çekiyorum 🙈💕'],
+      notr: ['Tezgaha oturuyorum. Gel.'],
+      horny: ['Masadakileri yere süpürüp üstüne yatıyorum, bacaklarımı açıyorum 😈🥵']
+    },
+    yuzotur: {
+      romantik: ['Utanarak üstüne çıkıp yavaşça yüzüne iniyorum… 🙈'],
+      notr: ['Yüzüne oturuyorum.'],
+      horny: ['Seni yatağa itip yüzüne oturuyorum, yala bakalım 😈']
+    },
+    parmak: {
+      romantik: ['Elini tutup bacaklarımın arasına götürüyorum… 🙈💕'],
+      notr: ['Bacaklarımı açıyorum. Elini ver.'],
+      horny: ['Elini yakalayıp parmaklarını içime bastırıyorum 😈🥵']
     }
   },
   // Süreç: sahne sen bitirene kadar sürer (boşaldım / çıkar / dur). Anlatıma uymayan mesajda karakter kendisi devam ettirir.
@@ -584,7 +712,7 @@ window.NARR = {
 // Yüksek tempoda karakter "çıkar" isteyebilir; devam edebilirsin, tepkisi acı seviyesine göre değişir (PAIN). {act} olay, {n} tur.
 window.CP = {
   events: ['creampie', 'analcp'],
-  pen: ['missionary', 'doggy', 'anal', 'kucak', 'dus', 'creampie', 'analcp'], // içine girilen olaylar ("çıkar" bunlarda geçerli)
+  pen: ['missionary', 'doggy', 'anal', 'kucak', 'dus', 'mutfak', 'creampie', 'analcp'], // içine girilen olaylar ("çıkar" bunlarda geçerli)
   kal: {
     label: 'İçinde kal', emoji: '🫂', fav: 'romantik', ex: 'içinde kalayım',
     re: /(içinde kal|içimde kal|çıkarma|böyle kal|bekle böyle|çıkmayayım|çıkmıyorum)/,
@@ -605,7 +733,8 @@ window.CP = {
     re: /(tekrar (içine |içime )?boşal|bir daha (içine|içime|boşal|doldur)|ikinci tur|üçüncü tur|bir tur daha|yine doldur|tekrar doldur|yine içine|yine içime)/,
     rounds: {
       2: ['Çıkmadan yeniden başlıyorsun. {name} şaşkınlıkla inliyor: “Daha… daha yeni…” İkinci tur ilkinden yavaş başlıyor, sonra hızlanıyor; ikinci kez içine boşalıyorsun. 💦',
-        '{name} kalçasını sana doğru itiyor: “Bir daha doldur beni…” İçindeki sıcaklığın üstüne ikinci tur geliyor; sonunda ikiniz birden titriyorsunuz. 💦💦'],
+        '{name} kalçasını sana doğru itiyor: “Bir daha doldur beni…” İçindeki sıcaklığın üstüne ikinci tur geliyor; sonunda ikiniz birden titriyorsunuz. 💦💦',
+        'Şak şak şak… İkinci tur ilkinden de sert. {name} çarşafları avuçlayıp inliyor; yine içine boşalıyorsun. 💦'],
       3: ['Üçüncü tur. {name} artık sesini tutamıyor, çarşafları avuçluyor; içi taşarken bir kez daha boşalıyorsun. 💦💦💦',
         '{name} nefes nefese: “Üç… inanamıyorum…” Bacakları titrerken üçüncü kez içine akıtıyorsun. 💦'],
       more: ['{n}. tur. {name} yorgunluktan gülüyor ama bırakmıyor; bir kez daha içini dolduruyorsun, taşan sıcaklık bacaklarından süzülüyor. 💦',
@@ -624,6 +753,32 @@ window.CP = {
     },
     tired: { romantik: ['Gerçekten yoruldum 🥺 sarılalım mı?'], notr: ['Yoruldum. Yeter.'], horny: ['Ahh… enerjim bitti 🥵 biraz dinlenelim, sonra 😈'] },
     stop: { romantik: ['Bu kadarı yeter aşkım 🥺 sarıl bana'], notr: ['Yeter.', 'Bu kadar.'], horny: ['Yeter artık… şimdilik 😏'] },
+    // Yorgun / yeter dedikten sonra: "olur" → sarılırlar; ikna sözleri → ihtimalle bir tur daha
+    rest: {
+      hugRe: /(sarıl|kollarıma|dinlen|uyuyalım|yatalım)/,
+      persuadeRe: /(hadi|lütfen|bir tur daha|son (bir|kez|tur)|biraz daha|dayan|kıyamazsın|ne ?olur|n'?olur|yapma böyle|bir kere daha|yine yapalım|ikna)/,
+      chance: { romantik: .5, notr: .3, horny: .8 }, drop: .2, energy: 20,
+      hugScene: [
+        '{name} terli tenini sana yaslıyor, başını göğsüne koyuyor. Kalbinin küt küt atışını dinlerken gözleri kapanıyor… 🫂',
+        'Sırt sırta değil, sımsıkı sarılıyorsunuz. {name} bacağını üstüne atıp derin bir nefes veriyor: “Böyle kalalım…” 💞',
+        '{name} yorganı üstünüze çekip boynuna sokuluyor; nefesi yavaş yavaş düzeliyor. 😌'
+      ],
+      hugA: {
+        romantik: ['Seni çok seviyorum 🥺💕', 'En sevdiğim kısım bu 🥰', 'Bırakma beni 💞'],
+        notr: ['İyi.', 'Böyle iyi.'],
+        horny: ['Biraz dinleneyim, sonra yine 😈', 'Bacaklarım hâlâ titriyor 🥵']
+      },
+      yes: {
+        romantik: ['Of… sana hayır diyemiyorum ki 🙈 ama son, söz mü?', 'Peki peki… ama yavaş 🥺💕'],
+        notr: ['Peki. Son kez.', 'Tamam. Ama son.'],
+        horny: ['İkna oldum 😈 gel buraya', 'Yorgunum ama dayanamam sana 🥵']
+      },
+      no: {
+        romantik: ['Gerçekten yapamam aşkım 🥺 sadece sarıl bana', 'Bacaklarımı hissetmiyorum 🙈 yarın, söz'],
+        notr: ['Hayır. Yoruldum dedim.', 'Olmaz.'],
+        horny: ['İnan ki istiyorum ama hiç gücüm yok 😩', 'Biraz nefes al, sonra 😏']
+      }
+    },
     limit: { romantik: 3, notr: 2, horny: 99, hate: 2 } // en fazla tur
   },
   cikar: {
@@ -669,7 +824,7 @@ window.CP = {
 // add: tempo / olaya göre eklenen acı (× katsayı), rest: yavaş / içinde kal azaltır. Dayanılmaz seviyede devam edersen karakter durdurur.
 window.PAIN = {
   coefs: [[.6, 'Dayanıklı'], [.8, 'Sağlam'], [1, 'Normal'], [1.2, 'Hassas'], [1.5, 'Çok hassas']],
-  start: { anal: 20, analcp: 20, doggy: 10, missionary: 5, kucak: 5, dus: 5, creampie: 8 },
+  start: { anal: 20, analcp: 20, doggy: 10, missionary: 5, kucak: 5, dus: 5, mutfak: 8, creampie: 8 },
   add: { sert: 18, devam: 8, tekrar: 12, ignore: 25 },
   rest: { yavas: 12, kal: 15 },
   levels: [[30, 'hafif'], [60, 'orta'], [85, 'yuksek'], [101, 'dayanilmaz']],
@@ -761,7 +916,9 @@ window.OPENERS = {
     { t: 'Hey 🥰 bugün kimseye yazmayacaktım ama sana dayanamadım' },
     { t: 'Merhaba, kahve sever misin? Belki bir gün birlikte içeriz ☕💕', ask: 'kahve' },
     { t: 'Burcun ne? ♈ merak ettim 🥰', ask: 'burc' },
-    { t: 'İlk buluşmada nereye gidilir sence? 🌅💕', ask: 'ilk' }
+    { t: 'İlk buluşmada nereye gidilir sence? 🌅💕', ask: 'ilk' },
+    { t: 'Selam, tek misin? 🙈', ask: 'yalniz', str: true },
+    { t: 'Orda mısın? 🥺', str: true }
   ],
   notr: [
     { t: 'Selam.' },
@@ -769,7 +926,9 @@ window.OPENERS = {
     { t: 'Hey, naber?' },
     { t: 'Selam, nerelisin?', ask: 'city' },
     { t: 'Bugün ne yaptın?', ask: 'gun' },
-    { t: 'Film önerin var mı?', ask: 'film' }
+    { t: 'Film önerin var mı?', ask: 'film' },
+    { t: 'Selam tek misin?', ask: 'yalniz', str: true },
+    { t: 'Orda mısın?', str: true }
   ],
   erotik: [
     { t: 'Selam 😏 kaç cm?', ask: 'cm' },
@@ -782,9 +941,50 @@ window.OPENERS = {
     { t: 'Tahmin et ne giyiyorum 🔥', ask: 'tahmin' },
     { t: 'En son ne zaman yaptın? 🥵', ask: 'ensen' },
     { t: 'Şu an sertleştin mi? 😏', ask: 'sert' },
-    { t: 'Beni inletebilir misin? 😈', ask: 'inlet' }
+    { t: 'Beni inletebilir misin? 😈', ask: 'inlet' },
+    { t: 'Selam tek misin? 😏', ask: 'yalniz', str: true },
+    { t: 'Orda mısın? 🥵', str: true },
+    { t: 'Yaramazlık yapalım mı? 😈', ask: 'seks', str: true },
+    { t: 'Fantezilerin neler? 🔥', ask: 'fantezi', str: true }
   ]
 };
+// Akış: fotoğrafsız yazı gönderileri (kişiliğe göre; her karakter günde 2 tane, her gün değişir)
+window.TEXT_POSTS = {
+  romantik: [
+    'Dün gece rüyamda biri vardı… sabah çarşaflar dağınıktı 🙈',
+    'Bazen sadece birinin kollarında uyanmak istiyorum 🥺💕',
+    'Yağmur yağıyor, battaniye hazır… eksik olan tek şey sen 🌧️💞',
+    'Boynuma öpücük konduran biri olsa keşke 🙈',
+    'Mum ışığı, şarap, yavaş bir müzik… gerisi hayal 🕯️🍷',
+    'Bugün kendimi çok güzel hissediyorum, biri fark etsin istiyorum 🥰',
+    'Kalbim hızlı atıyor, sebebini söylemeyeceğim 🙈💕',
+    'Banyoda köpükler içindeyim… yalnızım 🛁🥺'
+  ],
+  notr: [
+    'Uyuyamadım.',
+    'Sıcak. Üstümde pek bir şey yok.',
+    'Duştan çıktım. Saçlarım ıslak.',
+    'Bu gece canım sıkılıyor.',
+    'Yatak çok büyük geliyor bazen.',
+    'Kimse yazmıyor. İlginç.',
+    'Yeni iç çamaşırı aldım. Kimse görmeyecek tabii.',
+    'Kahve, yatak, sessizlik.'
+  ],
+  horny: [
+    'Şu an yataktayım, elim bacaklarımın arasında 🥵 biri gelsin',
+    'Bu gece birinin beni masaya yatırmasını istiyorum 😈',
+    'Uyuyamadım… aklım hep o anda 🥵',
+    'Altıma hiçbir şey giymedim, kimse bilmiyor 😏',
+    'Şak şak sesini özledim 😈 anlayan anladı',
+    'Göğüslerim bugün çok hassas, sütyen bile batıyor 🥵',
+    'Biri yüzüme… yok yok, söylemeyeyim 😈',
+    'Komşular dün gece beni duymuştur 🙈🔥',
+    'Saçlarımı çeken birini arıyorum, başvurular DM 😏',
+    'Islandım ve sebebi sensin… evet, sen, bunu okuyan 🥵'
+  ]
+};
+// str: true olan giriş mesajında son kelimenin son harfleri kişiliğe göre uzar ("misiin?", "misiiiinn?"); nötr uzatmaz
+window.STRETCH = { romantik: 2, horny: 4 };
 // Hangi kişilik hangi kademeyle başlar (olasılık)
 window.OPENER_TIER = {
   romantik: { romantik: .8, notr: .2, erotik: 0 },
@@ -826,6 +1026,15 @@ window.ASK_REPLY = {
     big: ['Vay 😳🔥 merak ettim şimdi', 'Ciddi misin? 🥵', 'Hmm, beğendim 😈'],
     small: ['Önemli olan nasıl kullandığın 😏', 'Bence yeterli 😉'],
     none: ['Söylemek istemiyorsan söyleme 😏', 'Utandın mı? 😄']
+  },
+  // Kalınlık: kelime (kalın / orta / ince) ya da sayı (≤ 7 çap, üstü çevre cm)
+  kalin: {
+    kalinRe: /(çok kalın|kalın|bilek|kola kutusu|şişman|dolgun)/, inceRe: /(ince|zayıf|kalem)/, ortaRe: /(orta|normal|standart|ortalama)/,
+    kalin: { romantik: ['Kalın mı 😳 acıtır mı ki… 🙈', 'Ay… parmaklarım birleşmez o zaman 🙈💕'], notr: ['Kalın. Anladım.', 'Hm. Zorlar.'],
+      horny: ['Kalın 🥵 beni zorlamanı istiyorum', 'Ohhh… gerilmek istiyorum 😈', 'Elime sığmayacak demek 🔥'] },
+    orta: { romantik: ['Tam kararında 🥰', 'Bence mükemmel 💕'], notr: ['Normal. İyi.', 'Yeterli.'], horny: ['Tam kıvamında 😈', 'Elime tam oturur 😏'] },
+    ince: { romantik: ['Önemli değil ki 🥰 sen önemlisin', 'Hiç sorun değil 💕'], notr: ['Olsun.', 'Sorun değil.'], horny: ['Uzunluğuyla telafi edersin 😏', 'Derine gidersin o zaman 😈'] },
+    none: { romantik: ['Söylemezsen ben hayal ederim 🙈'], notr: ['Peki.'], horny: ['Gizlemek yok 😏 görünce anlarım'] }
   },
   seks: {
     yes: ['Ben de 😈 hem de çok', 'Anlaşacağız gibi 🔥', 'Güzel… 🥵'],
@@ -873,8 +1082,8 @@ window.ASK_REPLY = {
   // fantezi: poz gibi; bir olay adı geçerse onu teklif eder
   fantezi: { ev: { romantik: ['{act} {mi}? 🙈 seninle olur 💕'], notr: ['{act}. Olabilir.'], horny: ['{act} {mi}? Hemen yapalım 😈'] },
     none: { romantik: ['Çok tatlı 🥰 benimki {act} 💕'], notr: ['İlginç. Benimki {act}.'], horny: ['Hmm 🔥 benimki {act}… dene beni 😈'] } },
-  yesRe: /(evet|severim|seviyorum|tabi|tabii|hı ?hı|olur|çok|yalnızım|aynen|bayılırım)/,
-  noRe: /(hayır|yok|sevmem|pek değil|değilim|yalnız değilim)/
+  yesRe: /(evet|severim|seviyorum|tabi|tabii|hı ?hı|olur|çok|yalnızım|tekim|tek başıma|bekarım|aynen|bayılırım|yapalım|hadi)/,
+  noRe: /(hayır|yok|sevmem|pek değil|değilim|yalnız değilim|sevgilim var)/
 };
 // Karakterin takip edilmeyen bir sorusuna kısa evet / hayır cevabı (konu değiştirmeden)
 window.QA_ACK = {
@@ -963,6 +1172,66 @@ window.QUESTIONS = [
   { id: 'kokleme', name: 'Köklemek', cat: 'azgin', ex: 'seni kökleyeceğim', re: /(^|[^a-zçğıöşü])kökle/, aff: 1, a: {
     romantik: ['Ay 🙈 ne kaba… ama gülümsedim', 'Önce bir öp beni 💕'], notr: ['Kaba.', 'Of. Bakarız.'],
     horny: ['Kökle o zaman 😈 bekliyorum', 'Ahhh… lafla olmaz, gel 🥵', 'Beni sabaha kadar kökle 🔥'] } },
+  { id: 'mastur', name: 'Kendini tatmin', cat: 'azgin', ex: 'kendini tatmin eder misin', re: /(kendini tatmin|mastürbasyon|mastur|kendine dokun|kendini parmakl|kendi kendine (yap|idare))/, aff: 1, a: {
+    romantik: ['Ay 🙈 bunu sorma… ara sıra, seni düşünerek', 'Utanıyorum ama… evet 🙈💕'], notr: ['Bazen.', 'Herkes yapar.'],
+    horny: ['Her gece 😈 bazen iki kere', 'Şu an bile elim orada 🥵', 'Seni düşünüp parmaklıyorum kendimi 😏'] } },
+  { id: 'oyuncak', name: 'Seks oyuncağı', cat: 'azgin', ex: 'oyuncağın var mı', re: /(oyuncağın|vibratör|vibrator|dildo|seks oyuncağı)/, aff: 1, a: {
+    romantik: ['Bir tane var 🙈 ama kimseye söyleme', 'Hiç denemedim… sen olsan denerdim 🥺'], notr: ['Bir tane var.', 'Yok.'],
+    horny: ['Çekmecem dolu 😈 hangisini göstereyim?', 'Pembe bir vibratörüm var… adını sen koydun sayılır 🥵', 'Var ama gerçeği daha iyi 😏'] } },
+  { id: 'tras', name: 'Tıraş', cat: 'vucut', ex: 'traşlı mısın', re: /(traşlı|tıraşlı|kıllı mı|ağda|epilasyon|pürüzsüz mü)/, aff: 1, a: {
+    romantik: ['Ay 🙈 evet… senin için', 'Pürüzsüz 🙈 dokununca anlarsın'], notr: ['Ağdalıyım.', 'Temiz.'],
+    horny: ['Bebek gibi pürüzsüz 😈 dilinle kontrol et', 'Tamamen traşlı 🥵 bir tel bile yok'] } },
+  { id: 'hassas', name: 'En hassas yeri', cat: 'azgin', ex: 'en hassas yerin neresi', re: /(en hassas yerin|erojen|en çok nerene|nerene dokun|nereni öpeyim|nereden zayıf)/, aff: 2, a: {
+    romantik: ['Boynum 🙈 öpersen eririm', 'Kulak arkam… fısıldarsan tüylerim diken diken 🥺'], notr: ['Boynum.', 'Söylemem.'],
+    horny: ['Meme uçlarım 🥵 bir dokun, ıslanırım', 'İç bacaklarım… oradan yukarı çık 😈', 'Klitorisim tabii ki 😏'] } },
+  { id: 'sesli', name: 'Sesli mi', cat: 'azgin', ex: 'sesli misin', re: /(sesli misin|bağırır mısın|sesin çıkar mı|komşular duyar mı)/, aff: 1, a: {
+    romantik: ['Sessiz olmaya çalışırım ama… 🙈', 'Adını fısıldarım sadece 🥺💕'], notr: ['Biraz.', 'Duruma göre.'],
+    horny: ['Bütün bina duyar 😈', 'Ağzımı kapatman gerekecek 🥵', 'Şak şak sesini bile bastırırım 🔥'] } },
+  { id: 'sert_yavas', name: 'Sert mi yavaş mı', cat: 'azgin', ex: 'sert mi seversin yavaş mı', re: /(sert mi (seversin|yavaş)|yavaş mı (sert|seversin)|nasıl seversin)/, aff: 1, a: {
+    romantik: ['Yavaş 🥺 gözlerimin içine bakarak', 'Önce yavaş… sonra bakarız 🙈'], notr: ['Ortası.', 'Duruma göre.'],
+    horny: ['Sert 😈 hem de çok', 'Önce yavaş başla, sonra parçala beni 🥵', 'Şap şap sesi gelecek kadar sert 🔥'] } },
+  { id: 'ust_alt', name: 'Üstte mi altta mı', cat: 'azgin', ex: 'üstte mi seversin altta mı', re: /(üstte mi|altta mı|dominant mısın|domine|teslim olur musun|üstte olmayı)/, aff: 1, a: {
+    romantik: ['Altta 🙈 sen yönet', 'Sana sarılabildiğim her yer 🥺'], notr: ['Fark etmez.', 'Üstte.'],
+    horny: ['Önce üstte, seni sürerim 😈 sonra sen beni ez', 'Teslim olurum… ama önce seni yorarım 🥵', 'Bağla beni, ne istersen yap 😏'] } },
+  { id: 'kac_kez', name: 'Kaç kez gelir', cat: 'azgin', ex: 'kaç kez gelirsin', re: /(kaç kez gelirsin|kaç kere gelirsin|orgazm|kaç kez boşalır|kaç tur)/, aff: 1, a: {
+    romantik: ['Bir kere bile yeter, seninleyse 🥺', 'Bilmem 🙈 hiç saymadım'], notr: ['Bir, iki.', 'Değişir.'],
+    horny: ['Üç, dört… sen dur diyene kadar 😈', 'Doğru kişiyle sayamam 🥵', 'Dene de gör 😏'] } },
+  { id: 'en_garip', name: 'En garip yer', cat: 'azgin', ex: 'en garip nerede yaptın', re: /(en garip (yer|nerede)|nerelerde yaptın|en ilginç yer|halka açık|arabada yaptın|dışarıda yaptın)/, aff: 1, a: {
+    romantik: ['Hiç öyle bir yerde olmadım 🙈 seninle olabilir', 'Bir kere sinemada öpüştüm sadece 🥺'], notr: ['Arabada.', 'Söylemem.'],
+    horny: ['Ofiste, masanın üstünde 😈', 'Asansörde 🥵 kameralar varmış sonra öğrendim', 'Plajda, gece 😏 kum her yerdeydi'] } },
+  { id: 'ciplak_uyu', name: 'Nasıl uyur', cat: 'azgin', ex: 'çıplak mı uyursun', re: /(çıplak mı uyur|ne giyip uyur|pijamayla mı uyur|nasıl uyursun)/, aff: 1, a: {
+    romantik: ['Pembe pijamalarla 🙈', 'Büyük bir tişörtle… seninki olsa keşke 🥺'], notr: ['Tişörtle.', 'Pijamayla.'],
+    horny: ['Çıplak 😈 çarşaf tenime değsin', 'Sadece külotla 🥵 bazen o da yok'] } },
+  { id: 'buyuk_sever', name: 'Boyut', cat: 'azgin', ex: 'büyük mü seversin', re: /(büyük mü seversin|kaç cm seversin|kalın mı seversin|uzun mu kalın mı|boyut önemli)/, aff: 1, a: {
+    romantik: ['Boyut değil, sen önemlisin 🥰', 'Ay 🙈 bilmem… seninki yeter'], notr: ['Önemli değil.', 'Ortası iyi.'],
+    horny: ['Kalın olsun, beni zorlasın 😈', 'Uzun ve kalın 🥵 ikisi birden', 'Önemli olan nasıl kullandığın… ama büyük de güzel 😏'] } },
+  { id: 'ic_camasir', name: 'İç çamaşırı', cat: 'azgin', ex: 'külotun ne renk', re: /(külotun|sütyenin ne renk|iç çamaşırın|string mi|tanga mı)/, aff: 1, a: {
+    romantik: ['Beyaz dantel 🙈', 'Pembe, kalpli 🥺💕'], notr: ['Siyah.', 'Ten rengi.'],
+    horny: ['Kırmızı string 😈', 'Hiçbir şey 🥵 ne külot ne sütyen', 'Siyah dantel… sen çıkarırsın 😏'] } },
+  { id: 'azdirir', name: 'Ne azdırır', cat: 'azgin', ex: 'seni ne azdırır', re: /(seni ne azdırır|en çok ne azdırır|neyle azarsın|ne tahrik eder)/, aff: 2, a: {
+    romantik: ['Kulağıma fısıldaman 🙈', 'Yavaşça boynumu öpmen 🥺💕'], notr: ['Zeka.', 'Güzel koku.'],
+    horny: ['Saçımı çekmen 😈', 'Kirli konuşman 🥵', 'Arkadan yaklaşıp kalçama bastırman 🔥'] } },
+  { id: 'sabah_gece', name: 'Sabah mı gece mi', cat: 'azgin', ex: 'sabah mı gece mi', re: /(sabah mı gece mi|gece mi sabah mı|sabah seksi)/, aff: 1, a: {
+    romantik: ['Sabah, güneş içeri girerken 🥰', 'Gece, mum ışığında 🕯️💕'], notr: ['Gece.', 'Sabah.'],
+    horny: ['İkisi de 😈 öğlen de olur', 'Sabah uyanır uyanmaz üstüne çıkarım 🥵'] } },
+  { id: 'ilk_ask', name: 'İlk aşkı', cat: 'romantik', ex: 'ilk aşkın kimdi', re: /(ilk aşkın|ilk öpücüğün|ilk sevgilin)/, aff: 2, a: {
+    romantik: ['Lisedeydi 🙈 ama asıl aşk şimdi başlıyor galiba 💕', 'İlk öpücüğüm bir yaz akşamıydı 🥺'], notr: ['Eskidendi.', 'Lisede.'],
+    horny: ['İlk öpücüğüm 15 dakika sürdü 😏', 'Önemli olan sonuncusu… yani sen 😈'] } },
+  { id: 'kiskanc', name: 'Kıskanç mı', cat: 'romantik', ex: 'kıskanç mısın', re: /(kıskanç mısın|kıskanır mısın|kıskandın mı)/, aff: 1, a: {
+    romantik: ['Çok 😤💕 başkasına bakma', 'Biraz… seni kimseyle paylaşmam 🥺'], notr: ['Biraz.', 'Hayır.'],
+    horny: ['Kıskanırım ama yatakta affederim 😈', 'Başkasına bakarsan cezalandırırım 😏'] } },
+  { id: 'evlen', name: 'Evlenir misin', cat: 'romantik', ex: 'benimle evlenir misin', re: /(benimle evlenir|evlenelim|evlenir misin)/, aff: 3, a: {
+    romantik: ['Ay 🥺💕 evet, evet!', 'Bunu gerçekten mi soruyorsun? 😭💞'], notr: ['Erken.', 'Bakarız.'],
+    horny: ['Balayı nerede? 😈', 'Evlenirim… her gece benimsin ama 🥵'] } },
+  { id: 'bende_ne', name: 'Bende neyi seviyor', cat: 'romantik', ex: 'bende en çok neyi seviyorsun', re: /(bende (en çok )?ne(yi)? (seviyorsun|beğeniyorsun)|neyimi seviyorsun)/, aff: 2, a: {
+    romantik: ['Bana yazış şeklini 🥺💕', 'Beni güldürmeni 🥰'], notr: ['İlgini.', 'Sabrını.'],
+    horny: ['Bana bakışını 😈', 'Hayal ettiğim her şeyini 🥵'] } },
+  { id: 'tatil_hayal', name: 'Hayalindeki tatil', cat: 'romantik', ex: 'nereye tatile gidelim', re: /(hayalindeki tatil|tatile gidelim|nereye gitmek istersin|birlikte tatil)/, aff: 2, a: {
+    romantik: ['Bir sahil kasabası, sadece ikimiz 🌅💕', 'Kapadokya, balonlar… 🥺'], notr: ['Deniz.', 'Sakin bir yer.'],
+    horny: ['Odadan hiç çıkmayacağımız bir otel 😈', 'Çıplak plaj 🥵'] } },
+  { id: 'ilk_izlenim', name: 'İlk izlenim', cat: 'romantik', ex: 'beni ilk gördüğünde ne düşündün', re: /(ilk gördüğünde|ilk izlenim|beni ilk gördün)/, aff: 2, a: {
+    romantik: ['Çok tatlı biri dedim 🥰', 'Kalbim bir an durdu 🥺💕'], notr: ['İlginç dedim.', 'Normal.'],
+    horny: ['Bu adam beni yatağa atar dedim 😈', 'Hemen hayal kurdum 🥵'] } },
 
   // --- Övgü ---
   { id: 'ov_kaba', name: 'Kaba övgü', cat: 'ovgu', ex: 'seni yerim', re: /(seni yerim|yerim seni|çıtır|lokum gibi|afet|bomba gibi|fıstık gibi|fıstıksın)/, aff: 1, a: {
@@ -1096,7 +1365,18 @@ window.ASK = {
   name: ['Bu arada adın ne?', 'Sana nasıl hitap edeyim, adın ne?'],
   city: ['Sen nerelisin?', 'Hangi şehirdesin?'],
   age: ['Kaç yaşındasın?', 'Yaşını sorsam?'],
-  job: ['Ne iş yapıyorsun?', 'Sen ne iş yapıyorsun peki?']
+  job: ['Ne iş yapıyorsun?', 'Sen ne iş yapıyorsun peki?'],
+  // Temel bilgiler öğrenildikten sonra sorar
+  cm: {
+    romantik: ['Bir şey soracağım ama gülme 🙈 kaç cm?', 'Utanıyorum ama… merak ettim, ne kadar uzun? 🙈💕'],
+    notr: ['Kaç cm?', 'Uzunluk?'],
+    horny: ['Söyle bakalım… kaç cm? 😈', 'Pipin ne kadar uzun? 🥵 dürüst ol', 'Kaç santim beni bekliyor? 😏']
+  },
+  kalin: {
+    romantik: ['Peki… kalın mı? 🙈 parmaklarım birleşir mi?', 'Bir şey daha 🙈 ince mi kalın mı?'],
+    notr: ['Kalınlık?', 'İnce mi kalın mı?'],
+    horny: ['Ya kalınlık? 😈 elime sığar mı?', 'Kalın mı? Zorlanmak istiyorum 🥵', 'Çevresi kaç cm? 😏']
+  }
 };
 
 // Öğrendiği bilgiye tepki ({x} = öğrenilen değer)
@@ -1105,33 +1385,79 @@ window.ACK = {
   city: ['{x}! Orayı severim 😊', 'Aa {x}, hiç gitmedim ama merak ediyorum.'],
   age: ['{x} mı? Güzel yaş 😊', '{x}, tamam not ettim 😏'],
   job: ['{x} demek, ilginç!', 'Vay, {x}. Zor mu?'],
-  like: ['Ben de {x} severim 😍', '{x} mı? Not aldım 😉']
+  like: ['Ben de {x} severim 😍', '{x} mı? Not aldım 😉'],
+  cm: ['{x} cm mi? 😳 not ettim', '{x} cm… aklımda 😏'],
+  kalin: ['{x} demek 😏 not ettim', 'Hmm, {x}… hayal ettim bile 🙈']
 };
-window.RECALL_EMPTY = ['Henüz kendinden pek bahsetmedin ki 🙈', 'Seni daha tanımıyorum, anlatsana.'];
+// Eşleşme yokken öğrendiği bilgiye dönme (yedek mesaj, %25)
+window.MEM_TALK_CHANCE = .25;
+window.MEM_TALK = {
+  city: {
+    romantik: ['Bu arada {x} nasıl bu aralar? Bir gün beni de götürür müsün 🥰', 'Aklıma {x} geldi… orada en sevdiğin yer neresi? 💕'],
+    notr: ['{x} tarafında hava nasıl?', 'Ee, {x} nasıl?'],
+    horny: ['{x} demiştin… oraya gelsem beni nereye götürürdün? 😏', 'Şu an {x} tarafında yalnız mısın? 😈']
+  },
+  job: {
+    romantik: ['İş nasıl gidiyor? {x} olmak yoruyor mu seni? 🥺', 'Bugün işte günün nasıl geçti canım? 💕'],
+    notr: ['İş nasıl, yoğun mu?', '{x} olmak zor mu?'],
+    horny: ['İşteyken de beni düşünüyor musun? 😏', 'Yorucu bir gündü herhalde… seni rahatlatayım mı? 😈']
+  },
+  like: {
+    romantik: ['Aklımda, {x} seviyordun 😊 en son ne zaman?', 'Bir gün birlikte {x} keyfi yapalım mı? 💕'],
+    notr: ['{x} seviyordun, değil mi?', 'Hâlâ {x} seviyor musun?'],
+    horny: ['{x} seviyordun… başka neleri seversin bakalım? 😏', 'Unutmadım, {x} seviyordun 😈 ben de listede miyim?']
+  }
+};
+window.RECALL_EMPTY =['Henüz kendinden pek bahsetmedin ki 🙈', 'Seni daha tanımıyorum, anlatsana.'];
 window.MINOR = 'Bu uygulama sadece 18 yaş ve üzeri içindir. Üzgünüm, seninle konuşamam.';
 
 // Hediyeler (cost: coin, aff: yakınlık)
 // En ucuz hediye bile mesajdan (40) pahalı; fiyat arttıkça yakınlık getirisi coin başına azalır
+// Liste fiyata göre sıralı kalmalı. GIFT_FX ve üstü tam ekran animasyonla gider.
+// season: sadece o etkinlik (SEASONS, js/data/social.js) sürerken gönderilebilir
 window.GIFTS = [
+  { id: 'lolipop', name: 'Lolipop', emoji: '🍭', cost: 50, aff: 2 },
   { id: 'gul', name: 'Gül', emoji: '🌹', cost: 60, aff: 2 },
+  { id: 'opucuk', name: 'Öpücük', emoji: '💋', cost: 70, aff: 2 },
   { id: 'kahve', name: 'Kahve', emoji: '☕', cost: 80, aff: 3 },
+  { id: 'kalp', name: 'Kalp', emoji: '❤️', cost: 90, aff: 3 },
   { id: 'dondurma', name: 'Dondurma', emoji: '🍦', cost: 100, aff: 3 },
+  { id: 'karpuz', name: 'Karpuz', emoji: '🍉', cost: 100, aff: 3, season: 'yaz' },
+  { id: 'lale', name: 'Lale', emoji: '🌷', cost: 120, aff: 4, season: 'bahar' },
   { id: 'cikolata', name: 'Çikolata', emoji: '🍫', cost: 120, aff: 4 },
   { id: 'kupkek', name: 'Kalpli kupkek', emoji: '🧁', cost: 150, aff: 5 },
+  { id: 'kardanadam', name: 'Kardan adam', emoji: '⛄', cost: 150, aff: 5, season: 'yilbasi' },
+  { id: 'balkabagi', name: 'Balkabağı', emoji: '🎃', cost: 150, aff: 5, season: 'cadilar' },
   { id: 'papatya', name: 'Papatya', emoji: '🌼', cost: 200, aff: 6 },
   { id: 'ayicik', name: 'Ayıcık', emoji: '🧸', cost: 300, aff: 8 },
+  { id: 'kalpkutu', name: 'Kalp kutusu', emoji: '💝', cost: 300, aff: 8, season: 'sevgililer' },
   { id: 'kokteyl', name: 'Kokteyl', emoji: '🍹', cost: 350, aff: 9 },
+  { id: 'agac', name: 'Yılbaşı ağacı', emoji: '🎄', cost: 400, aff: 11, season: 'yilbasi' },
   { id: 'buket', name: 'Buket', emoji: '💐', cost: 500, aff: 12 },
   { id: 'mektup', name: 'Aşk mektubu', emoji: '💌', cost: 600, aff: 14 },
   { id: 'ic', name: 'İç çamaşırı', emoji: '👙', cost: 700, aff: 15 },
+  { id: 'kelebek', name: 'Kelebek', emoji: '🦋', cost: 800, aff: 16, season: 'bahar' },
   { id: 'parfum', name: 'Parfüm', emoji: '🧴', cost: 900, aff: 18 },
   { id: 'sampanya', name: 'Şampanya', emoji: '🍾', cost: 1100, aff: 20 },
+  { id: 'havaifisek', name: 'Havai fişek', emoji: '🎆', cost: 1200, aff: 21 },
   { id: 'topuklu', name: 'Kırmızı topuklu', emoji: '👠', cost: 1400, aff: 23 },
+  { id: 'askoku', name: 'Aşk oku', emoji: '💘', cost: 1500, aff: 24, season: 'sevgililer' },
+  { id: 'sorf', name: 'Sörf tahtası', emoji: '🏄', cost: 1500, aff: 24, season: 'yaz' },
+  { id: 'kure', name: 'Kristal küre', emoji: '🔮', cost: 1500, aff: 24, season: 'cadilar' },
   { id: 'canta', name: 'Lüks çanta', emoji: '👜', cost: 1800, aff: 26 },
+  { id: 'unicorn', name: 'Unicorn', emoji: '🦄', cost: 2000, aff: 28 },
   { id: 'yuzuk', name: 'Yüzük', emoji: '💍', cost: 2500, aff: 32 },
+  { id: 'kizak', name: 'Noel kızağı', emoji: '🛷', cost: 3000, aff: 36, season: 'yilbasi' },
   { id: 'kolye', name: 'Elmas kolye', emoji: '📿', cost: 3500, aff: 38 },
-  { id: 'tatil', name: 'Hafta sonu tatili', emoji: '🏝️', cost: 6000, aff: 50 }
+  { id: 'araba', name: 'Spor araba', emoji: '🏎️', cost: 4500, aff: 42 },
+  { id: 'tatil', name: 'Hafta sonu tatili', emoji: '🏝️', cost: 6000, aff: 50 },
+  { id: 'yat', name: 'Yat', emoji: '🛥️', cost: 9000, aff: 58 },
+  { id: 'jet', name: 'Özel jet', emoji: '✈️', cost: 15000, aff: 70 },
+  { id: 'sato', name: 'Şato', emoji: '🏰', cost: 25000, aff: 82 },
+  { id: 'ejderha', name: 'Ejderha', emoji: '🐉', cost: 40000, aff: 92 },
+  { id: 'galaksi', name: 'Galaksi', emoji: '🌌', cost: 60000, aff: 100 }
 ];
+window.GIFT_FX = 1000;
 // Yakınlık hediyeleri: gönderilince karakterle bir bağ kurulur (profilde rozet). Karakter başına tek bağ, yenisi eskisinin yerine geçer.
 // Bağ, uzun süre yazmayınca yakınlığın erimesini yavaşlatır (app.js: DECAY)
 window.RELATIONS = {

@@ -4,10 +4,10 @@
  * arka planda gÃ¼ncellenir (stale-while-revalidate).
  * Yeni sÃ¼rÃ¼m yayÄ±nlarken VERSION'Ä± artÄ±r, eski Ã¶nbellek silinir.
  */
-const VERSION = 'bouquet-v31';
+const VERSION = 'bouquet-v32';
 const CORE = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/data/nature.js', './js/data/characters.js', './js/data/photos.js', './js/data/lines.js', './js/data/photo-texts.js', './js/books.js', './js/app.js',
+  './js/data/nature.js', './js/data/characters.js', './js/data/photos.js', './js/data/lines.js', './js/data/photo-texts.js', './js/data/social.js', './js/books.js', './js/app.js',
   './icons/icon.svg'
 ];
 const IMG_CACHE = 'bouquet-img';
